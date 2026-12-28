@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+Release/
+*.mobileprovision
+*.p12
+/Web/
+*.xcarchive/
+*.ipa
+*.pem
+*.key
+*.cer

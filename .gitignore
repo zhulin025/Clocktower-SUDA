@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+*.mobileprovision
+*.p12
+*.p8
+*.pem
+*.cer
+*.key
+*.pfx
+*.keystore
+*.jks
+*.ipa
+*.apk
+.env*
+/releases/

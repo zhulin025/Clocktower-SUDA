@@ -1,0 +1,17 @@
+/build/
+/app/src/main/assets/
+**/node_modules/
+*.p12
+*.jks
+*.keystore
+*.idsig
+.DS_Store
+local.properties
+.gradle/
+.idea/
+/Release/
+/app/libs/
+/private-signing/
+*.mobileprovision
+*.pem
+*.key

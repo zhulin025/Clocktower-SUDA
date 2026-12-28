@@ -1,0 +1,330 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		414FFA2677D0808C14627B46 /* Clocktower.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7D76D6199918B827FE2D83 /* Clocktower.swift */; };
+		4313F7D17C32A4F7099EA2FF /* SimulatorQA.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB1EEDC4E269925F18D0F77 /* SimulatorQA.swift */; };
+		B5178AEF0145EDF4BC290A08 /* LANChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD71ADFDF2640365DC3F736C /* LANChannel.swift */; };
+		DCDD39ACB50C2EA1ED9B4F3D /* Web in Resources */ = {isa = PBXBuildFile; fileRef = C80DB7B53F507D4076979BCF /* Web */; };
+		DFE906B8045B637D6538D317 /* LocalAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C352AE726A73F2E0555CB60 /* LocalAssets.swift */; };
+		EB175A1D900FBE3228D267B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 25604A63F7A6EFACEE57C785 /* Assets.xcassets */; };
+		EB7C82D79644348B36E384BC /* Scanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE40F2156FA51F4D834E92C9 /* Scanner.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		25604A63F7A6EFACEE57C785 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		766B4FDCB2EB5EB7E9FF1C0C /* Clocktower.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Clocktower.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A7D76D6199918B827FE2D83 /* Clocktower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clocktower.swift; sourceTree = "<group>"; };
+		7C352AE726A73F2E0555CB60 /* LocalAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAssets.swift; sourceTree = "<group>"; };
+		9FB1EEDC4E269925F18D0F77 /* SimulatorQA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorQA.swift; sourceTree = "<group>"; };
+		AE40F2156FA51F4D834E92C9 /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
+		C80DB7B53F507D4076979BCF /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = SOURCE_ROOT; };
+		DCFE078D1A2A241AA91E0E95 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		FD71ADFDF2640365DC3F736C /* LANChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANChannel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		6171B8E5B8D18AF4D60F3F68 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				766B4FDCB2EB5EB7E9FF1C0C /* Clocktower.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AB9546506AF67A754CE7686A = {
+			isa = PBXGroup;
+			children = (
+				C80DB7B53F507D4076979BCF /* Web */,
+				C104565EB349557FE14C4BFC /* App */,
+				6171B8E5B8D18AF4D60F3F68 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C104565EB349557FE14C4BFC /* App */ = {
+			isa = PBXGroup;
+			children = (
+				25604A63F7A6EFACEE57C785 /* Assets.xcassets */,
+				7A7D76D6199918B827FE2D83 /* Clocktower.swift */,
+				DCFE078D1A2A241AA91E0E95 /* Info.plist */,
+				FD71ADFDF2640365DC3F736C /* LANChannel.swift */,
+				7C352AE726A73F2E0555CB60 /* LocalAssets.swift */,
+				AE40F2156FA51F4D834E92C9 /* Scanner.swift */,
+				9FB1EEDC4E269925F18D0F77 /* SimulatorQA.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D968E5338CBD146D4EB4D6B6 /* Clocktower */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 46F20B69B4BDEA7292ADF75B /* Build configuration list for PBXNativeTarget "Clocktower" */;
+			buildPhases = (
+				732D8AB1C7073509627B0DF2 /* Sources */,
+				D546548D313A88FD13C434BD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Clocktower;
+			packageProductDependencies = (
+			);
+			productName = Clocktower;
+			productReference = 766B4FDCB2EB5EB7E9FF1C0C /* Clocktower.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F8C44082D69465BEE93A3346 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D968E5338CBD146D4EB4D6B6 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 03AE870DAFE05A60AF823AE3 /* Build configuration list for PBXProject "Clocktower" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = AB9546506AF67A754CE7686A;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6171B8E5B8D18AF4D60F3F68 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D968E5338CBD146D4EB4D6B6 /* Clocktower */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D546548D313A88FD13C434BD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB175A1D900FBE3228D267B1 /* Assets.xcassets in Resources */,
+				DCDD39ACB50C2EA1ED9B4F3D /* Web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		732D8AB1C7073509627B0DF2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				414FFA2677D0808C14627B46 /* Clocktower.swift in Sources */,
+				B5178AEF0145EDF4BC290A08 /* LANChannel.swift in Sources */,
+				DFE906B8045B637D6538D317 /* LocalAssets.swift in Sources */,
+				EB7C82D79644348B36E384BC /* Scanner.swift in Sources */,
+				4313F7D17C32A4F7099EA2FF /* SimulatorQA.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		22286243C5AA18EBDBE28549 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		23CBDA427BDBE1E4FA401779 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhulin014.clocktower;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3B97E59C9AB3022959154145 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B776036C622D6114441ACCEE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhulin014.clocktower;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		03AE870DAFE05A60AF823AE3 /* Build configuration list for PBXProject "Clocktower" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B97E59C9AB3022959154145 /* Debug */,
+				22286243C5AA18EBDBE28549 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		46F20B69B4BDEA7292ADF75B /* Build configuration list for PBXNativeTarget "Clocktower" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B776036C622D6114441ACCEE /* Debug */,
+				23CBDA427BDBE1E4FA401779 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F8C44082D69465BEE93A3346 /* Project object */;
+}
