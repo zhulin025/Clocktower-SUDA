@@ -25,7 +25,11 @@ svg.symbols{width:0;height:0;position:absolute}
   display:flex;align-items:center;padding:calc(var(--bar) + 42px) var(--edge) 70px;
 }
 .landscape,.landscape::after{position:absolute;inset:0}
-.landscape{z-index:-1;background:url(assets/cover.jpg) 58% center/cover no-repeat}
+.landscape{
+  --cover:url(assets/cover.webp);
+  z-index:-1;background-position:58% center;background-size:cover;background-repeat:no-repeat;
+  background-image:var(--cover),url("data:image/webp;base64,UklGRgoCAABXRUJQVlA4IP4BAABwDQCdASpQAC4APxl2rlGsp6QiszqsAZAjCWQAw6PgPiWgNbHMkh9yO0ahzQ5r/JzlSaBydMVa0uy4GKafXcJg8EiXtSPylmE0H+elZLhChjsGfGh1x5IIOwZf6o2jS0HDTdOfTIhyQMO1P8ncRzcxe9zoAAD++uk6/fSpBiMKGIUTytg5T1ebgM0nimI3zFlnFYA3J4XLfYn5xSFqb8ciL6F0BhQG8CPihe3EH2Yr6Z2g2mtahzw1tFiOcDEHYMBQsbc+HLXYbNg9QpHfyQVJYUvWb/pGfNi0U50GtkXE8AtzfJdmdwqhMXLrfd/InJLa3Nz3Y2uspaILA8rXYbJ2wZPSshDvQzRsLF9Qt/6nymuu9Ksr/L+YR43ohzl0P4AVCdL89ZOUfa4ztAA1sDeY04nYrdOsCvlM0Ksy54nkb5iFsssfc0OR6UyUQ6pfSZ7QwVQviB+Y/pD7RWKoGDsVRZjVVDy4IoHbBj91f+7c18WtFkDYC5IxhjG+llQEKCxOeWVfPCxdhhljR5SqcyPSiBaB9l3aOtiS+zX3G4fOk56VdhjnGtEEYvDvn+6VR9IrGPl/X+jBehSQ1pPAr959LwIKsjzXF4SudIebPrLvjL24jW4I1SILnWR4U77QAyXu1S9/A1MyYV6MgUmv0X9sGCCqWkVsJN6qHcGJwAA=");
+}
 .landscape::after{
   content:"";background:
     linear-gradient(to bottom,#030c1199,transparent 23%,transparent 68%,#030a0e54 83%,var(--ink)),
@@ -93,7 +97,7 @@ h1{
   position:absolute;right:5.2%;bottom:9.8%;width:clamp(180px,15.5vw,300px);
   font-size:clamp(14px,1.05vw,20px);text-shadow:0 1px 5px #000;
 }
-.preview{display:grid;place-items:center;position:relative;aspect-ratio:16/9;border:1px solid #ffffff80;background:linear-gradient(#0002,#0005),url(assets/parachute.jpg) center/cover;box-shadow:0 5px 20px #0005}
+.preview{display:grid;place-items:center;position:relative;aspect-ratio:16/9;border:1px solid #ffffff80;background:linear-gradient(#0002,#0005),url(assets/teaser.webp) center/cover;box-shadow:0 5px 20px #0005}
 .preview::before,.preview::after{content:"";position:absolute;width:15px;height:15px;border:solid var(--gold);pointer-events:none}
 .preview::before{top:-2px;left:-2px;border-width:3px 0 0 3px}
 .preview::after{bottom:-2px;right:-2px;border-width:0 3px 3px 0}
@@ -149,6 +153,7 @@ dialog button:hover{color:var(--gold)}
   .landscape{background-position:63% center}
 }
 @media(max-width:860px){
+  .landscape{--cover:url(assets/cover-small.webp)}
   nav{display:none}
   .install{padding:0 12px;width:192px;gap:.43em;min-height:62px;height:8svh}
   .downloads{gap:10px}

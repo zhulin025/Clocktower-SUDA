@@ -10,10 +10,11 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://zhulin025.github.io/Clocktower-SUDA/">
   <title>钟楼行动 · SUDA FPS | 游戏下载</title>
-  <link rel="icon" href="assets/airdrop.png">
+  <link rel="icon" type="image/webp" href="assets/brand.webp">
   <link rel="apple-touch-icon" href="assets/airdrop.png">
-  <link rel="preload" href="assets/cover.jpg" as="image">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="assets/cover-small.webp" media="(max-width: 860px)" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/cover.webp" media="(min-width: 861px)" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="style.css?v=2">
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -29,7 +30,7 @@
   <section id="home" aria-label="下载钟楼行动">
     <div class="landscape"></div>
     <header>
-      <a class="brand" href="#home" aria-label="钟楼行动首页"><img src="assets/airdrop.png" alt="" width="44" height="44"><b>SUDA <em>FPS</em></b></a>
+      <a class="brand" href="#home" aria-label="钟楼行动首页"><img src="assets/brand.webp" alt="" width="44" height="44"><b>SUDA <em>FPS</em></b></a>
       <nav aria-label="主导航">
         <a href="#home" aria-current="location">游戏下载</a>
         <a href="#gallery">实机画面</a>
@@ -72,9 +73,9 @@
   <section id="gallery" class="below">
     <h2>实机画面</h2>
     <div class="shots">
-      <a href="assets/parachute.jpg"><img src="assets/parachute.jpg" alt="乘降落伞俯瞰天赐庄" loading="lazy"><span>空降生存</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
-      <a href="assets/control.jpg"><img src="assets/control.jpg" alt="在钟楼前争夺据点" loading="lazy"><span>双楼攻防</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
-      <a href="assets/car.jpg"><img src="assets/car.jpg" alt="驾驶汽车穿过林荫道" loading="lazy"><span>自由探索</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
+      <a href="assets/parachute.jpg"><img src="assets/parachute-thumb.webp" fetchpriority="low" alt="乘降落伞俯瞰天赐庄" loading="lazy"><span>空降生存</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
+      <a href="assets/control.jpg"><img src="assets/control-thumb.webp" fetchpriority="low" alt="在钟楼前争夺据点" loading="lazy"><span>双楼攻防</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
+      <a href="assets/car.jpg"><img src="assets/car-thumb.webp" fetchpriority="low" alt="驾驶汽车穿过林荫道" loading="lazy"><span>自由探索</span><svg aria-hidden="true"><use href="#expand"/></svg></a>
     </div>
   </section>
   <section id="guide" class="below">
