@@ -6,14 +6,20 @@
 
 [![从林荫道望向钟楼](docs/assets/cover.jpg)](https://zhulin025.github.io/Clocktower-SUDA/)
 
-## 手机下载 · v1.1.0
+## 手机下载
 
 | 平台 | 下载 | 安装说明 |
 | --- | --- | --- |
-| Android 8.0+ | [已签名 APK · 11.6 MB](https://github.com/zhulin025/Clocktower-SUDA/releases/download/v1.1.0/Clocktower-SUDA-1.1.0.apk) | 打开安装包，按系统提示安装。需支持 WebGL 2 的 WebView 及 OpenGL ES 3.0。 |
-| iOS / iPadOS 16+ | [未签名 IPA · 11.9 MB](https://github.com/zhulin025/Clocktower-SUDA/releases/download/v1.1.0/Clocktower-SUDA-1.1.0-unsigned.ipa) | **需自行签名**。无法从 Safari 直接安装。也可以按照 [Xcode 构建指南](ios/README.md) 连接真机运行。 |
+| Android 8.0+ | [1.2.2 已签名 APK · 11.7 MB](https://github.com/zhulin025/Clocktower-SUDA/releases/download/v1.2.2/Clocktower-SUDA-1.2.2.apk) | 支持覆盖安装。需支持 WebGL 2 的 WebView 及 OpenGL ES 3.0。 |
+| iOS / iPadOS 16+ | [TestFlight 公开测试](https://testflight.apple.com/join/n5KvU1WF) | 先安装 TestFlight，再打开邀请。可用版本和名额以 Apple 页面为准。也可以按 [Xcode 构建指南](ios/README.md) 在真机运行。 |
 
-下载 [SHA256SUMS](https://github.com/zhulin025/Clocktower-SUDA/releases/download/v1.1.0/SHA256SUMS) 和两个安装包，在同一目录执行 `shasum -a 256 -c SHA256SUMS` 即可校验。公开版不预填局域网地址，不含个人设备描述文件。
+下载 [SHA256SUMS](https://github.com/zhulin025/Clocktower-SUDA/releases/download/v1.2.2/SHA256SUMS) 和 APK，在同一目录执行 `shasum -a 256 -c SHA256SUMS` 校验。公开版不预填局域网地址，不含个人设备描述文件。
+
+## 1.2.2 · 方塔望台
+
+- 空降生存时标记方塔，在门口点「登塔」沿楼梯登上五层。拾取远岚 Y7，开镜后轻点倍率键切换 4× 和 8×，观察两波空投。
+- 六种武器有独立射程和伤害衰减，恢复 1.85 倍爆头判定。可以在武器库调整距离，比较身体、爆头和护甲对伤害的影响。
+- 改善草地移动条纹、方塔窗台闪烁、贴墙视角和跳跃碰撞。使用「离线作战」体验本地新版规则，联机以房间服务器为准。
 
 ## 怎么玩
 
