@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {Worker as Thread} from 'node:worker_threads';
 import {resolveObjectURL} from 'node:buffer';
 import {fileURLToPath} from 'node:url';
@@ -18,7 +19,7 @@ const workerSource=buildSync({
 const campus=()=>JSON.parse(readFileSync(campusURL));
 const world=new Campus(campus());
 
-function match(mode,size=16){
+function match(mode,size=16,practice=false){
   const replies=[];
   let task=null,now=0,frame,count=0;
   const timer={
@@ -31,7 +32,7 @@ function match(mode,size=16){
     if(m.type==='frame'){frame=m;count++}else replies.push(m);
   },timer);
   const send=(type,args={})=>game.handle({type,...args});
-  send('enter',{mode,size,kind:'quick',difficulty:'easy',name:'<东吴先锋>',fill:false,gun:4});
+  send('enter',{mode,size,practice,kind:'quick',difficulty:'easy',name:'<东吴先锋>',fill:false,gun:4});
   return {
     get frame(){return frame}, get count(){return count}, get playing(){return !!task},
     send,replies,act:(cmd,value)=>send('do',{cmd,value}),
@@ -108,6 +109,67 @@ test('local exploration supports map, driving and paused loadout changes without
   q.dispose();assert.equal(q.playing,false);
 });
 
+test('offline tower practice starts with Y7, resolves real hits, pauses and supports the pistol in the armory',()=>{
+  const q=match('explore',8,true);
+  const room=q.replies[1];
+  assert.equal(room.setup.rules,'1.2');
+  assert.equal(room.setup.practice,true);
+  assert.equal(q.replies[2].loot.length,0);
+  q.send('ready');
+  const [p]=q.frame.players;
+  assert.equal(p.y,18.54);
+  assert.equal(p.gun,2);
+  assert.deepEqual(q.frame.plates.map(t=>t.armor),[0,100,0]);
+  q.send('in',{seq:13,ads:true,yaw:p.yaw,pitch:p.pitch,tap:true});
+  q.advance(2);
+  assert.equal(q.frame.plates[0].hp,58);
+  assert.ok(q.frame.events.some(e=>e.plate&&e.d===42&&e.n===42));
+  q.send('pause',{value:true});
+  const f=q.frame;
+  q.act('slot',1);q.advance(300);assert.equal(q.frame,f);
+  q.send('pause',{value:false});q.advance(2);
+  assert.equal(q.frame.players[0].gun,5);
+  assert.equal(q.frame.me.main,2);
+  q.act('slot',0);q.advance(2);
+  assert.equal(q.frame.players[0].gun,2);
+  q.dispose();
+});
+
+test('survival cannot inherit practice loadout, pause freezes a live supply parachute',()=>{
+  const q=match('survival',24,true);
+  const room=q.replies[1];
+  assert.equal(room.setup.rules,'1.2');
+  assert.ok(!room.setup.practice);
+  q.send('ready');
+  assert.equal(q.frame.players.length,24);
+  assert.equal(q.frame.players[0].gun,5);
+  assert.ok(!q.frame.plates);
+  q.advance(35*HZ);
+  const f=q.frame;
+  assert.equal(f.cargo[0].start,35);assert.equal(f.cargo[0].land,52);
+  assert.ok(!f.cargo[0].id);
+  q.send('pause',{value:true});q.advance(90*HZ);assert.equal(q.frame,f);
+  q.send('pause',{value:false});q.advance(17*HZ);
+  assert.equal(q.frame.t,52);
+  assert.ok(q.frame.events.some(e=>e.type==='drop'&&e.l.t==='supply'));
+  q.dispose();
+});
+
+test('switching an old network room to the offline world restores the courtyard gates and all floors',()=>{
+  const data=campus();
+  const classic=new Campus(data,true),live=new Campus(data);
+  const old=classic.byId.fangta,b=live.byId.fangta;
+  assert.equal(classic.classic,true);
+  assert.ok(!old.floors);
+  assert.equal(live.classic,false);
+  assert.equal(b.floors,5);
+  assert.equal(b.stairs.length,8);
+  assert.equal(b.openings.filter(o=>o.deck).length,4);
+  assert.ok(classic.ray(old.x-old.s*7,1.6,old.z+old.c*7,old.s,0,-old.c,14)<7);
+  assert.equal(live.ray(b.x-b.s*7,1.6,b.z+b.c*7,b.s,0,-b.c,3),3);
+  assert.ok(!old.floors);
+});
+
 // Run the actual Blob passed to Worker in an isolated thread. Neither the
 // Worker nor the inline simulation can use the original HTTP resource server.
 class LocalWorker{
@@ -128,10 +190,10 @@ class LocalWorker{
   postMessage(data){this.thread.postMessage(data)}
   terminate(){this.thread.terminate()}
 }
-function socketHarness(t,worker,loadCampus){
+function socketHarness(t,worker,loadCampus,source=workerSource){
   const urls=t.mock.method(URL,'createObjectURL');
   const requests=t.mock.fn(async()=>{throw Error('Load failed')});
-  for(const [key,value]of Object.entries({Worker:worker,__CLOCK_WORKER__:workerSource,
+  for(const [key,value]of Object.entries({Worker:worker,__CLOCK_WORKER__:source,
     document:Object.assign(new EventTarget(),{hidden:false}),fetch:requests})){
     const old=Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{value,configurable:true});
@@ -223,4 +285,29 @@ test('a 24-player survival round starts twice without a working HTTP origin',asy
     send('leave');await wait('left');
   }
   assert.equal(urls.mock.callCount(),2);
+});
+
+const release=fileURLToPath(new URL('../Release/钟楼行动-Android-1.2.2.apk',import.meta.url));
+test('the signed APK serves the actual 1.2 trial worker with the same hit and armor rules',{skip:!existsSync(release)},async t=>{
+  const unpack=asset=>execFileSync('unzip',['-p',release,'assets/game/'+asset],{encoding:'utf8',maxBuffer:6000000});
+  const source=unpack('offline-engine.js'),client=unpack('main.js');
+  assert.ok(client.includes('方塔试枪')&&client.includes('护甲抵消')&&client.includes('补给空投'));
+  assert.ok(client.includes('爆头')&&client.includes('labHead')&&client.includes('facade'));
+  assert.match(unpack('index.html'),/1\.2\.2/);
+  assert.deepEqual(JSON.parse(unpack('campus.json')),campus());
+  const {send,sock,wait}=socketHarness(t,LocalWorker,undefined,source);
+  await wait('hello');
+  send('enter',{kind:'quick',mode:'explore',practice:true});
+  assert.equal((await wait('room')).setup.rules,'1.2');
+  await wait('play');send('ready');
+  const start=await wait('frame'),[p]=start.players;
+  assert.equal(sock.backend,'worker');
+  assert.equal(start.plates.length,3);
+  assert.equal(start.plates[1].armor,100);
+  assert.deepEqual([p.gun,p.y],[2,18.54]);
+  send('in',{seq:1,ads:true,tap:true,yaw:p.yaw,pitch:p.pitch});
+  const f=await wait('frame',s=>s.events.some(e=>e.plate));
+  assert.equal(f.plates[0].hp,58);
+  assert.equal(f.events.find(e=>e.plate).d,42);
+  send('leave');await wait('left');
 });

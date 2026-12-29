@@ -61,7 +61,10 @@ export const audio={
     pulse(2600,95,len*1.65,.23*g,'noise',.068,p);
     if(!d)pulse(5300,2000,.1,.23,'noise',.079);
   },
-  step(inside){pulse(inside?890:2400,140,.17,.28,'noise');pulse(110,48,.135,.15)},
+  step(inside,level=1,pan=0){
+    pulse(inside?890:2400,140,.17,.28*level,'noise',0,pan);
+    pulse(110,48,.135,.15*level,'sine',0,pan);
+  },
   click(){pulse(4400,1200,.23,.36,'noise');pulse(1300,310,.23,.26,'noise',.18)},
   hit(){pulse(1370,430,.098,.33,'triangle')},
   impact(){pulse(235,45,.36,.32,'sine');pulse(750,100,.32,.46,'noise')},

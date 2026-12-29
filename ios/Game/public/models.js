@@ -221,7 +221,7 @@ export class Hands {
     this.scene.add(new T.HemisphereLight(0xe3efff,0xb1a995,1.62));
     const light=new T.DirectionalLight(0xffe9bf,2.05);light.position.set(-2,4,1);this.scene.add(light);this.key=light;
     const fill=new T.DirectionalLight(0xc4e4ff,1.52);fill.position.set(0,3,-3);this.scene.add(fill);
-    this.mount=group(this.scene);this.actions=new Map();this.gun=-1;this.throwAt=-3000;this.recoil=0;this.bob=0;this.aim=0;this.last=0;this.walk=0;
+    this.mount=group(this.scene);this.actions=new Map();this.gun=-1;this.wall=0;this.throwAt=-3000;this.recoil=0;this.bob=0;this.aim=0;this.last=0;this.walk=0;
     this.cases=[];
     for(let i=0;i<7;i++){
       const part=group(this.scene);
@@ -302,7 +302,7 @@ export class Hands {
   reset(){
     this.switch=null;
     for(const c of this.cases){c.start=-4500;c.part.visible=false}
-    this.aim=0;this.lift=.08;this.recoil=0;this.walk=0;this.bob=0;this.last=-100;this.throwAt=-3000;
+    this.wall=0;this.aim=0;this.lift=.08;this.recoil=0;this.walk=0;this.bob=0;this.last=-100;this.throwAt=-3000;
   }
   toss(nowMs=performance.now()){this.throwAt=nowMs}
   shoot(nowMs=performance.now()){
@@ -354,7 +354,7 @@ export class Hands {
     // Snapshots omit false flags on remote players, including a spectator's target.
     const target=zoom&&!p.action?1:0;
     this.aim+=(target-this.aim)*(1-Math.exp(-dt*18));
-    if(this.aim>.985&&p.gun===2)return;
+    if(zoom&&p.gun===2)return;
     const ads=this.aim,k=1-ads;
     this.walk+=((p.moving&&p.ground!==false?1:0)-this.walk)*(1-Math.exp(-dt*12));
     this.bob+=dt*(p.run?12.5:8.9);
@@ -370,6 +370,13 @@ export class Hands {
     this.mount.position.set(((.209-(pistol?.028:0))*scale+.014*sway)*k-r*.052+this.lift*.18,-((pistol?.161:.249)+breath+.017*Math.abs(sway)+run*.04)*k-(pistol?.041:p.gun===3?.104:.143)*ads-.091*r-this.lift,
       (pistol?-.332:-.039)+.039*this.recoil-.059*r);
     this.mount.rotation.set(.038*k+GUNS[p.gun].kick*this.recoil*1.9+.34*r-.24*this.lift,.099*k-.34*r-.015*sway*k,(-.03+sway*.025)*k+.57*r+.62*this.lift);
+    // Fold the presentation rig in close quarters, never move the reticle
+    // or muzzle ray. ADS and the shot itself take precedence over this pose.
+    this.wall+=((p.wall||0)-this.wall)*(1-Math.exp(-dt*19));
+    const tuck=this.wall*k*(1-r)*(1-this.recoil*.8);
+    this.mount.position.y-=tuck*.034;
+    this.mount.rotation.x-=tuck*.37;
+    this.mount.rotation.y+=tuck*.15;
     this.mechanism(p,t,nowMs);
     const elapsed=nowMs-this.last,flash=elapsed>=0&&elapsed<62;
     this.flash.intensity=flash?.72*Math.exp(-elapsed/37):0;this.flare.visible=flash;

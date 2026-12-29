@@ -1,12 +1,13 @@
 import {imageURL,model} from './bundled.js';
 import * as T from 'three';
+import {towerDetail} from './tower.js';
 import {libraryDetail} from './library.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Batch,tiles as tx,sign,packedNormals,packedColors} from './surface.js';
 import {carve,placeGeometry,glassGeometry} from './masonry.js';
-import {local,global} from '/shared/world.js';
-import {dist,random} from '/shared/rules.js';
+import {local,global} from '../shared/world.js';
+import {dist,random} from '../shared/rules.js';
 
 const ink=0x302723,walnut=0x654431,ivory=0xe3d3b2,bronze=0x9f8056,black=0x19272b;
 function furnish(q,b,o,rand){
@@ -76,10 +77,11 @@ function buildingDetail(b,mat){
   g.position.set(b.x,0,b.z);g.rotation.y=-b.ang;
   const L=b.w/2,W=b.d/2,classic=b.id==='clocktower',red=b.id==='suntang',hall=b.hall;
   const surface=classic?tx.grey:b.brick?tx.brick:b.id.startsWith('dorm')?tx.concrete:tx.stone;
-  const step=b.step,trim=classic?0xaa5342:red?0x8c4430:b.brick?0xb78e6e:0xd6cfb7;
+  const step=b.step,sillCap=.068,trim=classic?0xaa5342:red?0x8c4430:b.brick?0xb78e6e:0xd6cfb7;
   const lower=classic?0x24504a:red?0x573c2d:0x48534c;
   const wall=(side,x,y,z,w,h,d,c,t=0)=>side?q.block(z,y,x,d,h,w,c,t):q.block(x,y,z,w,h,d,c,t);
   for(const o of b.boxes) {
+    if(o.tag==='facade')continue; // Collision only. The GLB supplies the exterior.
     const {t,u:x,v:z,y,w,h,d}=o;
     if(['shell','cap','plinth'].includes(t))continue;
     if(t==='step'){
@@ -93,9 +95,11 @@ function buildingDetail(b,mat){
       q.quad(x,y-h/2-.003,z,w/2,0,0,0,0,d/2,0xdcd4c1,tx.plaster);
     }else if(t==='wall'||t==='sill'){
       const side=o.tag==='x',edge=side?x:z,at=side?z:x,len=side?d:w;
-      q.block(x,y,z,w,h,d,0xf0e6d4,tx.plaster);
+      // The stone slab below owns the window surface. Keep the wainscot
+      // underneath it even at the lower windows of Sun Hall.
+      q.block(x,y,z,w,h,d,0xf0e6d4,tx.plaster,0,t!=='sill');
       if(t==='sill'||h>=b.step-.02){
-        const ph=Math.min(.825,h);
+        const ph=Math.min(.825,t==='sill'?h-sillCap:h);
         wall(side,at,o.lo+ph/2,edge,len,ph,.329,lower);
         wall(side,at,o.lo+.065,edge,len,.13,.36,ink);
         wall(side,at,o.lo+ph-.024,edge,len,.053,.363,walnut);
@@ -132,7 +136,7 @@ function buildingDetail(b,mat){
     }
     skin(0,head+.038,span*.5-.08,win+th*2,.1,span+.24,door||link?walnut:ink);
     if(!link){
-      skin(0,sill-.032,span*.5-.07,win+.16,.068,span+.25,0xe2d4bf,tx.stone);
+      skin(0,door?sill-.032:sill-sillCap/2,span*.5-.07,win+.16,sillCap,span+.25,0xe2d4bf,tx.stone);
       if(door){
         // A flush threshold and a lit interior nameplate do not replace the facade.
         const label=a.court?'露天中庭':(s>0||side)?b.name:b.name+' · 后厅';
@@ -220,6 +224,7 @@ async function modelFor(b) {
   // Keep complete original façades in every level of detail.
   scene.traverse(m=>{
     if(!m.isMesh||!m.geometry.attributes.position)return;
+    if(b.style==='tower'&&m.name.startsWith('Arched'))return;
     const src=m.geometry,geo=src.index?src.toNonIndexed():src.clone();
     geo.applyMatrix4(m.matrixWorld);placeGeometry(geo,b);
     if(!geo.getAttribute('normal'))geo.computeVertexNormals();
@@ -279,10 +284,21 @@ export class Buildings{
       const it={b};this.entries.push(it);
     }
   }
+  useCampus(w){
+    // Only the tower shell differs between server generations. Swap that
+    // entry without duplicating the scene, renderer or input listeners.
+    this.world=w;
+    const i=this.entries.findIndex(it=>it.b.id==='fangta'),old=this.entries[i];
+    old.retired=true;
+    if(old.detail){this.scene.remove(old.detail);dispose(old.detail)}
+    if(old.model){this.scene.remove(old.model);disposeExterior(old.model)}
+    this.entries[i]={b:w.byId.fangta};
+  }
   load(it){
     if(it.promise)return it.promise;
     this.busy++;
     it.promise=modelFor(it.b).then(g=>{
+      if(it.retired){disposeExterior(g);return}
       this.scene.add(g);it.model=g;this.switch(it);
     }).catch(err=>{
       it.promise=null;it.retry=performance.now()+8000;
@@ -308,13 +324,13 @@ export class Buildings{
     }
   }
   detail(it){
-    it.detail=buildingDetail(it.b,this.mat);this.scene.add(it.detail);
+    it.detail=it.b.style==='tower'?towerDetail(it.b,this.mat):buildingDetail(it.b,this.mat);this.scene.add(it.detail);
   }
-  update(p,high,instant=false){
+  update(p,high,instant=false,optics=0){
     // Ground fog already masks the horizon. Extend it on ascent to preserve
     // the real campus skyline. Only visual meshes are evicted, never collision.
     const altitude=Math.max(0,Math.min(1,(p.y-17)/77));
-    this.range=(high?440:350)+410*altitude;
+    this.range=Math.max(optics>.05?500:0,(high?440:350)+410*altitude);
     const now=performance.now();
     for(const it of this.entries){
       const {b}=it;
@@ -322,7 +338,7 @@ export class Buildings{
       const d=Math.hypot(Math.max(0,Math.abs(x+(b.arch.core?.[0]||0))-b.L/2),Math.max(0,Math.abs(z+(b.arch.core?.[1]||0))-b.W/2));
       it.dist=d;
       const radius=(high?66:43)+(b.hall?32:0);
-      it.near=!!(b.floors&&b.id!=='zunshi'&&d<radius&&(p.y<b.h+21||d<24));
+      it.near=b.style==='tower'?d<515:!!(b.floors&&b.id!=='zunshi'&&d<radius&&(p.y<b.h+21||d<24));
     }
     this.entries.sort((a,b)=>a.dist-b.dist);
     let budget=instant?2:1;
@@ -332,7 +348,7 @@ export class Buildings{
         this.detail(it);budget--;
       }
       // Separate load and eviction thresholds avoid rebuilds on every turn.
-      if(it.detail&&!it.near&&(it.dist>(high?125:94)||p.y>105)){
+      if(it.detail&&!it.near&&it.dist>(it.b.style==='tower'?550:high?125:94)){
         this.scene.remove(it.detail);dispose(it.detail);it.detail=null;
       }
       if(it.model&&it.dist>this.range+90){

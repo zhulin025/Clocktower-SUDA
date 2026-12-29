@@ -115,7 +115,7 @@ export class Trees{
       }else{
         push(g.front,x,h*.483,z,w,h,1,a,0,0,tint);
         push(g.side,x,h*.485,z,w,h,1,a+Math.PI*.5,0,0,tint);
-        if(p.y>4.2)push(g.top,x,h*.65,z,w,w,1,a,-Math.PI/2,0,tint);
+        if(p.y>4.2&&p.y>h*.65+d*.32)push(g.top,x,h*.65,z,w,w,1,a,-Math.PI/2,0,tint);
       }
       if(d<211)push(this.blobs,x+.64,.034,z+.4,w*1.39,w*1.12,1,a,-Math.PI/2);
     }

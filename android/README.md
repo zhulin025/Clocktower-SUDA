@@ -1,6 +1,12 @@
-# 钟楼行动 · Android 1.1.0
+# 钟楼行动 · Android 1.2.2
 
 本目录是苏大 GTA 项目衍生游戏《钟楼行动》的独立 Android 客户端源码。离线机器人、校园模型、贴图和游戏逻辑随应用打包。支持连接 Mac 局域网服务，也可直接在公网开房。最低 Android 8.0，需支持 WebGL 2 的系统 WebView 和 OpenGL ES 3.0。
+
+## 试用 1.2.2
+
+在大厅点「方塔试枪」直接到五层。点「瞄准」开镜，再用右侧倍率键切换 4× 和 8×，试射 42 米、146 米有甲和 301 米三块圆靶。圆靶只按身体伤害结算。打开武器库，选择枪械并拖动距离，可对比身体与 1.85 倍爆头伤害。
+
+选择「空降生存」和「离线作战」，在地图标记方塔。落地后可从院门沿楼梯登塔，五层能拾取 Y7。注意安全区和两轮空投。新版也改善了草地显示、方塔窗台与贴墙视角。联机时由服务器决定地图和战斗规则。
 
 ## 本地构建
 
@@ -9,8 +15,8 @@
 ```sh
 npm ci --prefix Game
 npm ci --prefix Tools
-node --test Tests/*.test.mjs
 bash Scripts/build.sh
+npm test --prefix Game
 (cd Release && shasum -a 256 -c SHA256SUMS)
 ```
 
@@ -18,6 +24,10 @@ bash Scripts/build.sh
 - 构建脚本调用 `Scripts/pack.mjs` 生成内置资源，随后编译、对齐并签名。安装包生成在 `Release/`。首次运行会为本机生成独立签名，默认目录为 `~/.android/suda-clocktower/`，可用 `SUDA_SIGNING_DIR` 修改。请私下备份整个目录，勿上传密钥或口令。
 - 自行构建的 APK 签名与发布包可能不同。要保留原安装及数据，应使用同一签名更新，或在单独设备上测试。
 - 如更换图标，可在 macOS 修改 `Scripts/AirDrop.png` 后执行 `swift Scripts/Icon.swift`，再构建。
+
+## 场景碰撞测试
+
+双端各自包含完整的离线引擎和测试。更新校园模型后，在本目录运行 `node Game/tools/bake-facades.mjs` 重新计算外墙碰撞数据。仅检查现有数据时加 `--check`。运行 `npm test --prefix Game` 可复测射程与命中部位、窗台几何和近墙视角。
 
 ## 联机和资源
 

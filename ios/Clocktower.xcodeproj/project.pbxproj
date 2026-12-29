@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		414FFA2677D0808C14627B46 /* Clocktower.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7D76D6199918B827FE2D83 /* Clocktower.swift */; };
 		4313F7D17C32A4F7099EA2FF /* SimulatorQA.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB1EEDC4E269925F18D0F77 /* SimulatorQA.swift */; };
+		69A63DC01F1C96EEC934BF0E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5318778DFAA10EE6C41101E6 /* PrivacyInfo.xcprivacy */; };
 		B5178AEF0145EDF4BC290A08 /* LANChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD71ADFDF2640365DC3F736C /* LANChannel.swift */; };
 		DCDD39ACB50C2EA1ED9B4F3D /* Web in Resources */ = {isa = PBXBuildFile; fileRef = C80DB7B53F507D4076979BCF /* Web */; };
 		DFE906B8045B637D6538D317 /* LocalAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C352AE726A73F2E0555CB60 /* LocalAssets.swift */; };
@@ -18,6 +19,7 @@
 
 /* Begin PBXFileReference section */
 		25604A63F7A6EFACEE57C785 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5318778DFAA10EE6C41101E6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		766B4FDCB2EB5EB7E9FF1C0C /* Clocktower.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Clocktower.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A7D76D6199918B827FE2D83 /* Clocktower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clocktower.swift; sourceTree = "<group>"; };
 		7C352AE726A73F2E0555CB60 /* LocalAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAssets.swift; sourceTree = "<group>"; };
@@ -54,6 +56,7 @@
 				DCFE078D1A2A241AA91E0E95 /* Info.plist */,
 				FD71ADFDF2640365DC3F736C /* LANChannel.swift */,
 				7C352AE726A73F2E0555CB60 /* LocalAssets.swift */,
+				5318778DFAA10EE6C41101E6 /* PrivacyInfo.xcprivacy */,
 				AE40F2156FA51F4D834E92C9 /* Scanner.swift */,
 				9FB1EEDC4E269925F18D0F77 /* SimulatorQA.swift */,
 			);
@@ -120,6 +123,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EB175A1D900FBE3228D267B1 /* Assets.xcassets in Resources */,
+				69A63DC01F1C96EEC934BF0E /* PrivacyInfo.xcprivacy in Resources */,
 				DCDD39ACB50C2EA1ED9B4F3D /* Web in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -177,7 +181,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -191,7 +195,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -254,7 +258,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -274,7 +278,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

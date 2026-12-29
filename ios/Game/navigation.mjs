@@ -1,4 +1,5 @@
 import {global,local} from './shared/world.js';
+import {towerRoute} from './shared/tower.js';
 import {dist,dist3,BOUNDS,clamp} from './shared/rules.js';
 
 class Heap {
@@ -103,6 +104,7 @@ export class Navigation{
   // Inside, the route follows the open cross corridors and actual stair treads.
   interior(b,from,to){
     const path=[],r=b.ramp,at=local(b,from.x,from.z),end=local(b,to.x,to.z);
+    if(b.style==='tower')return towerRoute(at,end,from.y,to.y??0,(u,v,y)=>global(b,u,v,y));
     let f=clamp(Math.round((from.y-b.base)/b.step),0,b.floors-1);
     const goal=clamp(Math.round(((to.y||0)-b.base)/b.step),0,b.floors-1);
     const node=(u,v)=>path.push(global(b,u,v,b.base+f*b.step));

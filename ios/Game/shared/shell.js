@@ -1,6 +1,7 @@
 // Surveyed geometry is immutable. The same openings are used by locomotion,
 // ray tests, stair connections and the triangle cutter on the client.
 import {clamp} from './rules.js';
+import {facades} from './facades.js';
 
 export function shell(b,box){
   const {arch,w,d,top,base,floors,step}=b;
@@ -107,7 +108,8 @@ export function shell(b,box){
         }
         const wall=(x,yy,width,height,t='wall')=>solid(side,t,x,yy,edge,width,height,.28);
         if(open){
-          if(door)cut(0,1.324,rim,2.43,2.69,3.64);
+          // The two short entrance cuts used to leave a locker across the passage.
+          if(door&&sign>0)cut(0,1.324,0,2.43,2.69,sz+3.64);
           continue;
         }
         let start=lo;
@@ -138,6 +140,11 @@ export function shell(b,box){
         if(hi>start+.001)wall((start+hi)/2,y+step/2,hi-start,step);
       }
     }
+  }
+  // The playable rooms are inset from the original GLB. Use its baked
+  // exterior skin for movement, camera sweeps and line of sight alike.
+  for(const [u,v,w,d,top] of facades[b.id]||[]){
+    box(top&&top>base?'sill':'shell',(u+w/2)/10,(top||base+2.6)/2,(v+d/2)/10,w/10,top||base+2.6,d/10,0,'facade');
   }
   if(base>0){
     // Native stone podiums and stairs. Invisible half-treads let a capsule

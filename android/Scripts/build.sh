@@ -17,7 +17,7 @@ classpath=$(IFS=:; printf '%s' "${libraries[*]}")
 mkdir -p build Release
 tmp=$(mktemp -d "$PWD/build/compile.XXXXXX")
 mkdir -p "$tmp"/{r,classes,dex}
-apk="$PWD/Release/钟楼行动-Android-1.1.0.apk"
+apk="$PWD/Release/钟楼行动-Android-1.2.2.apk"
 node Scripts/pack.mjs
 if test -d licenses; then
     mkdir -p app/src/main/assets/licenses

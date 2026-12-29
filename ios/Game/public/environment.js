@@ -1,3 +1,4 @@
+import {turfMaterial} from './turf.js';
 import {grounds} from './grounds.js';
 import {Trees,district,skyline} from './landscape.js';
 import * as T from 'three';
@@ -38,7 +39,7 @@ function sky(scene){
     `}));
   mesh.renderOrder=-1000;mesh.frustumCulled=false;scene.add(mesh);return mesh;
 }
-const palettes={water:0x59878b,grass:0xe4edd2,park:0xd2d8a5,wood:0xbac99c,hardcourt:0xb55541,pitch:0xc7e998,civicplaza:0xd1c3ac};
+const palettes={water:0x59878b,grass:0xe4edd2,park:0xd2d8a5,wood:0xbac99c,pitch:0xc7e998,civicplaza:0xd1c3ac};
 function poly(q,r,y,c,tile){
   const v=[];
   for(let i=0;i<r.length;i+=2)v.push(new T.Vector2(r[i],r[i+1]));
@@ -57,19 +58,12 @@ function road(q,r,w,y,col,tile=0){
 }
 function terrain(scene,world,mat){
   const {data}=world,q=new Batch(),s=new Batch(),rand=random(7645);
-  q.plane(-30,-.034,-300,5600,5600,0xe7e2cf,tx.lawn);
+  s.plane(-30,-.034,-300,5600,5600,0xe7e2cf,tx.lawn);
   for(const [k,r]of data.areas){
-    const y=k==='pitch'?-.008:k==='hardcourt'?-.004:k==='water'?-.005:-.026+rand()*.007;
-    poly(q,r,y,palettes[k]||0xd2d6a8,k==='water'||k==='hardcourt'?0:k==='civicplaza'?tx.paver:tx.lawn);
-    if(k==='hardcourt'){
-      let l=Math.hypot(r[0]-r[2],r[1]-r[3]),d=Math.hypot(r[2]-r[4],r[3]-r[5]);
-      const x=(r[0]+r[4])/2,z=(r[1]+r[5])/2,a=Math.atan2(r[3]-r[1],r[2]-r[0]);
-      q.plane(x,y+.001,z,l*.89,d*.84,0x47827c,0,a);
-      for(const u of [-1,0,1]){
-        q.plane(x+Math.cos(a)*u*l*.41,y+.002,z+Math.sin(a)*u*l*.41,.104,d*.767,0xf6e9d1,0,a);
-        if(u)q.plane(x-Math.sin(a)*u*d*.38,y+.002,z+Math.cos(a)*u*d*.38,l*.82,.099,0xf6e9d1,0,a);
-      }
-    }
+    const y=k==='pitch'?-.008:k==='water'?-.005:-.026+rand()*.007;
+    if(k==='hardcourt')continue; // Mipmapped together with the detailed court plans.
+    const paved=k==='civicplaza';
+    poly(paved?q:s,r,y,palettes[k]||0xd2d6a8,k==='water'?0:paved?tx.paver:tx.lawn);
   }
   road(q,data.creek,9.4,.002,0x568183);
   const lawn=data.areas.find(([k])=>k==='pitch')[1];
@@ -77,7 +71,7 @@ function terrain(scene,world,mat){
   for(let j=0;j<14;j++){
     const t=(j+.5)/14;
     const x=(lawn[0]+lawn[6])*.5*(1-t)+(lawn[2]+lawn[4])*.5*t,z=(lawn[1]+lawn[7])*.5*(1-t)+(lawn[3]+lawn[5])*.5*t;
-    q.plane(x,-.006,z,58,7.83,j%2?0xeff1cd:0xe3edae,tx.lawn,a);
+    s.plane(x,-.006,z,58,7.83,j%2?0xeff1cd:0xe3edae,tx.lawn,a);
   }
   for(const [type,width,r]of data.roads){
     const wide=type<12,w=type===16?Math.min(width,2.5):Math.max(width,2.8);
@@ -107,7 +101,9 @@ function terrain(scene,world,mat){
   let p=global(lin,0,19.8);q.plane(p.x,.023,p.z,5.7,25,0xd8d2be,tx.paver,lin.ang);
   // Paint the ground in map-layer order. Sub-centimetre depth differences flicker
   // at altitude, particularly on phones with a 16-bit depth buffer.
-  const flat=mat.clone();
+  const land=s.mesh(turfMaterial());
+  land.name='Campus turf and water';land.renderOrder=-955;land.castShadow=false;scene.add(land);
+  const flat=mat.clone();flat.depthTest=false;
   flat.onBeforeCompile=mat.onBeforeCompile;flat.depthWrite=false;
   const m=q.mesh(flat);m.renderOrder=-950;m.castShadow=false;scene.add(m);
   const floor=new T.Mesh(new T.PlaneGeometry(5600,5600),new T.MeshBasicMaterial({colorWrite:false}));
@@ -176,7 +172,7 @@ export class Environment{
     this.light=new T.PointLight(0xffe8bc,0,12,1.65);scene.add(this.light);
     scene.fog=new T.FogExp2(0xcbdad8,.0056);
     terrain(scene,w,mat);props(scene,w,mat);
-    this.surrounds=grounds(scene,mat).catch(err=>console.warn('附属设施加载失败',err.message));
+    this.surrounds=grounds(scene,mat,w.byId.fangta,w.data.areas).catch(err=>console.warn('附属设施加载失败',err.message));
     this.trees=new Trees(scene,w);this.district=district(scene,mat);
     this.buildings=new Buildings(scene,w,mat);
     this.teamWall=fence(TEAM_BOUNDS);this.outWall=fence(BOUNDS);scene.add(this.teamWall,this.outWall);
@@ -191,12 +187,15 @@ export class Environment{
       return {g,m,disk};
     });
   }
-  update(p,frame,mode,high,t,immediate=false){
+  update(p,frame,mode,high,t,immediate=false,optics=0){
     const airborne=p.y>38;
     const room=this.w.inside(p.x,p.z);
     if(room&&p.y<room.top) {
       const u=local(room,p.x,p.z),height=room.base+(Math.floor((p.y-room.base+.05)/room.step)+1)*room.step;
       let x=Math.abs(u.x)<room.w*.224?0:Math.sign(u.x)*room.w*.314,z=0;
+      if(room.style==='tower'){
+        x=0;z=u.z<-.46?-2.72:2.3;
+      }
       if(room.style==='library'){
         let best=Infinity;
         for(const [a,b]of galleryLights(room)){
@@ -204,12 +203,13 @@ export class Environment{
           if(d<best){best=d;x=a;z=b}
         }
       }
-      const anchor=global(room,x,z,height-.92);
+      const anchor=global(room,x,z,room.style==='tower'?p.y+2.28:height-.92);
       this.light.position.copy(anchor);this.light.intensity=14;
     }else this.light.intensity=0;
     this.sky.position.copy(p);
     const altitude=clamp((p.y-17)/77,0,1),groundDensity=high?.00465:.00585;
-    this.scene.fog.density=groundDensity+(.00158-groundDensity)*altitude*altitude*(3-2*altitude);
+    const density=groundDensity+(.00158-groundDensity)*altitude*altitude*(3-2*altitude);
+    this.scene.fog.density=density+(.00185-density)*optics;
     this.sun.castShadow=high&&!airborne;
     if(dist(this.lastShadow,p)>5||immediate){
       const x=Math.floor(p.x/3)*3,z=Math.floor(p.z/3)*3;
@@ -228,7 +228,7 @@ export class Environment{
     this.zone.visible=!!frame?.zone;
     if(frame?.zone){const {x,z,r}=frame.zone;this.zone.position.set(x,50,z);this.zone.scale.set(r,1,r)}
     if(immediate||!this.last||t-this.last>.125||dist(this.lastP,p)>8){
-      this.buildings.update(p,high,immediate);
+      this.buildings.update(p,high,immediate,optics);
       for(const mesh of this.district){
         const bounds=mesh.geometry.boundingSphere;
         mesh.visible=dist(bounds.center,p)<this.buildings.range+bounds.radius;

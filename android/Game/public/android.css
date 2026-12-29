@@ -113,3 +113,43 @@ body{touch-action:manipulation}
   .resultList{padding:0 9px}
   .resultList td,.resultList th{padding:6px 4px;font-size:11px}
 }
+/* Keep the power toggle above fire, separate from ADS and the pause button. */
+.touch #mobile[data-state=ground] [data-touch=zoom]{
+  right:calc(var(--gap) + 5px + (var(--fire) - var(--btn)) * .5);
+  bottom:calc(var(--base) + 2 * var(--gap) + (var(--fire) - var(--btn)) * .5);
+  font-weight:700;color:#ffe1a1;background:#132122d6;border:1.5px solid #f9c15b;
+}
+.touch #hud.scoped #prompt{top:65%}
+.touch #hud.scoped #notification{top:24%}
+.touch #mobile [data-touch=zoom][hidden]{display:none!important}
+#panel #content #gunDistance{touch-action:none;min-height:24px;margin:0}
+@media (orientation:landscape) and (max-height:540px){
+  #lobby nav{gap:clamp(9px,1.85vw,18px)}
+  #lobby nav button{font-size:clamp(12px,1.55vw,14px);padding:0}
+  #panel[data-mode=arsenal] #content:has(.lab){display:grid;grid-template-columns:1fr 1.14fr;grid-template-areas:"tabs tabs" "view lab" "stats hint";gap:10px 18px;padding-block:9px;align-items:center}
+  #panel[data-mode=arsenal] .gunNav{grid-area:tabs}
+  #panel[data-mode=arsenal] .gunNav .choice{min-width:15%;height:33px;padding:5px 2px;font-size:12px}
+  #panel[data-mode=arsenal] .preview{grid-area:view;margin:0}
+  #panel[data-mode=arsenal] .preview canvas{height:clamp(88px,28vh,142px)}
+  #panel[data-mode=arsenal] .preview strong,#panel[data-mode=arsenal] .preview em{top:6px;font-size:12px}
+  #panel[data-mode=arsenal] .preview small{bottom:4px}
+  #panel[data-mode=arsenal] .gunStats{grid-area:stats;margin:0;gap:4px}
+  #panel[data-mode=arsenal] .gunStats>div{padding-left:6px}
+  #panel[data-mode=arsenal] .gunStats small{font-size:10px;white-space:nowrap}
+  #panel[data-mode=arsenal] .gunStats b{font-size:13px;white-space:nowrap}
+  #panel[data-mode=arsenal] .lab{grid-area:lab;display:grid;grid-template-columns:1.1fr 1fr;gap:10px;border:0;margin:0;padding:0;min-width:0}
+  #panel[data-mode=arsenal] .estimates{border-left:1px solid var(--line);padding-left:9px;gap:9px}
+  #panel[data-mode=arsenal] .estimates>div{grid-template-columns:.87fr 1fr 1fr;align-items:center;font-size:11px}
+  #panel[data-mode=arsenal] .estimates .legend{font-size:10px}
+  #panel[data-mode=arsenal] .estimates strong,#panel[data-mode=arsenal] .estimates b{font-size:12px}
+  #panel[data-mode=arsenal] .chart{min-width:0}
+  #panel[data-mode=arsenal] .chart label{font-size:11px;gap:5px;white-space:nowrap}
+  #panel[data-mode=arsenal] .chart output{font-size:13px}
+  #panel[data-mode=arsenal] .chart label small{font-size:10px}
+  #panel[data-mode=arsenal] .chart input{min-width:0}
+  #panel[data-mode=arsenal] .chart svg{height:clamp(29px,9.6vh,49px)}
+  #panel[data-mode=arsenal] #content p.gunHint{grid-area:hint;font-size:11px;line-height:1.45;margin:0}
+  #panel[data-mode=arsenal]>.panelActions{padding:6px 15px}
+  #panel[data-mode=arsenal]>.panelActions button{height:39px}
+}
+@media (max-width:720px){#lobby header{gap:11px}#lobby nav{gap:11px}#lobby .tools{gap:6px}}

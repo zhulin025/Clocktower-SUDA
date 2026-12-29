@@ -1,8 +1,9 @@
 import campusData from './campus.json' with {type:'json'};
 import {openOffline} from './offline.js';
 import {openLAN,openPublic,bridge,hostFrom,publicOrigin,publicCode} from './android.js';
+import {rangePanel,bindRange} from './arsenal.js';
 import {icons,icon} from './icons.js';
-import {GUNS,MODES,configs} from '/shared/rules.js';
+import {GUNS,MODES} from '/shared/rules.js';
 import {audio} from './sound.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -10,8 +11,8 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const get=(k,f)=>{try{return JSON.parse(bridge.seed[k]??'null')??f}catch{return f}};
 const save=(k,v)=>bridge.save(k,v);
 const opts={quality:'auto',sensitivity:1,fov:78,audio:true,level:.54,...get('settings',{})};
-const prefs={name:'东吴先锋'+Math.floor(10+Math.random()*89),mode:'control',size:16,difficulty:'normal',gun:0,...get('player',{})};
-const cards={control:['clock','钟楼 · 精正楼','两队争夺钟楼与精正楼的二层据点。占领计分，倒地可救援。'],survival:['aerial','天赐庄全校区','跟随战机进入校园，自选跳伞落点，搜集装备，留在安全区直到最后。'],explore:['hall','天赐庄全校区','无时间限制，自由穿行校园。用地图传送到建筑，沿楼梯探索各层，或驾车穿行。']};
+const prefs={name:'东吴先锋'+Math.floor(10+Math.random()*89),mode:'survival',size:16,difficulty:'normal',gun:0,...get('player',{})};
+const cards={control:['clock','钟楼 · 精正楼','两队争夺钟楼与精正楼的二层据点。占领计分，倒地可救援。'],survival:['aerial','天赐庄全校区','抢占方塔五层，争夺八倍镜与空投补给，留在安全区直到最后。'],explore:['hall','天赐庄全校区','无时间限制，自由穿行校园。用地图传送到建筑，沿楼梯探索各层，或驾车穿行。']};
 const setupLine=s=>s.mode==='control'?(s.size/2+'V'+s.size/2):s.mode==='survival'?'24 人':'漫游';
 const persist=()=>save('player',prefs);
 let publicLobby=false,lastPacket=0,dialog='',online=false,room=null,me=null,ws=null,game=null,loadPromise,loadId=0,entering=false;
@@ -142,10 +143,12 @@ function waiting(){
 function guide(){
   modal('guide','作战指南',
     '<h3>移动与射击</h3><p>左手推摇杆，推到底冲刺。右手拖动转向，按住射击键也能调整方向。点小地图查看校园，点比分查看战报。</p>'+
+    '<h3>方塔 · 文星阁</h3><p>点小地图选方塔，降落后到院门轻点「登塔」。可自己走楼梯，推摇杆、开火、瞄准或中弹会中断自动登塔。到五层轻点「拾取」，装备远岚 Y7。轻点「瞄准」开镜，点倍率键切换 4× 和 8×。蹲下可躲在窗台后，注意小地图下的脚步提示。</p>'+
+    '<h3>距离与护甲</h3><p>生命上限 100，爆头伤害为身体的 1.85 倍，霰弹枪每颗弹丸单独判定。超过满伤距离后逐步衰减，超程则无法命中。防弹衣按耐久减伤约 30%。可在武器库拖动滑杆比较六种枪械。</p>'+
     '<h3>双楼攻防</h3><p>沿楼梯进入钟楼或精正楼二层，站进光圈占领据点。先得 180 分获胜。靠近倒地队友，长按救援。</p>'+
-    '<h3>空降生存</h3><p>轻点地图选择落点，靠近目标时跳伞。松开摇杆可辅助滑翔，低空会自动开伞。落地后收集物资、留在安全区内。</p>'+
-    '<h3>自由探索</h3><p>点小地图可传送到 71 栋建筑或空闲车辆旁。靠近车辆点上车，左手驾驶、右手环视。</p>'+
-    '<h3>公网联机</h3><p>使用手机网络或任意 Wi-Fi，和朋友同时选择「公网联机」。创建房间后复制邀请，或输入对方发来的 6 位房间码。Mac 可在 suda.halili.win/fps/ 打开游戏。</p>'+
+    '<h3>空降生存</h3><p>轻点地图选择落点，靠近目标时跳伞。松开摇杆可辅助滑翔，低空会自动开伞。白圈预告下一安全区。首批补给从塔上可见，第二批靠近下一圈。橙烟处可领取防弹衣、急救包、烟雾弹和 3 匣备弹。</p>'+
+    '<h3>自由探索</h3><p>点小地图可传送到 72 栋建筑或空闲车辆旁。靠近车辆点上车，左手驾驶、右手环视。</p>'+
+    '<h3>公网联机</h3><p>联机以房间服务器的版本为准。连接旧版时保留原有地图和伤害规则。使用手机网络或任意 Wi-Fi，和朋友同时选择「公网联机」。创建房间后复制邀请，或输入对方发来的 6 位房间码。Mac 可在 suda.halili.win/fps/ 打开游戏。</p>'+
     '<h3>局域网</h3><p>Mac 启动「钟楼行动」并创建房间。两台设备使用同一 Wi-Fi，允许本地网络访问。可直接扫码、粘贴邀请链接，或输入地址和房间码。</p>'+
     actions(btn('close','知道了','gold')));
 }
@@ -161,12 +164,17 @@ function nickname(){
   modal('nickname','修改作战代号','<input id="newName" type="text" autocomplete="off" maxlength="14" value="'+esc(prefs.name)+'">'+actions(btn('saveName','保存','gold')));
   $('#newName').select();
 }
+let distanceTest=10;
 async function arsenal(){
-  const g=GUNS[previewGun];
-  modal('arsenal','武器库','<div class="gunNav">'+GUNS.slice(0,5).map((a,i)=>btn('gun',a.name,'choice '+(i===previewGun?'selected':''),'data-v="'+i+'"')).join('')+'</div>'+
-    '<div class="preview"><canvas id="gunPreview"></canvas><strong>'+g.title+'</strong><small>拖动旋转</small></div><div class="gunStats">'+
-    [['单发伤害',g.damage+(g.pellets?' × '+g.pellets:'')],['弹匣',g.mag+' 发'],['射程',g.range+' m'],['瞄准倍率',g.zoom+'×']].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div><p>'+(g.burst?'轻点打出一组三连发，按住连续点射。':'')+'可在双楼攻防和自由探索装备，空降生存从手枪起步。</p>'+
-    actions(btn('equip',previewGun===prefs.gun?'已装备':playState==='play'&&room.setup.mode==='control'?'下次复活装备':'装备武器','gold')),true);
+  const g=GUNS[previewGun],pistol=g.id==='pistol',playing=playState==='play';
+  const equipped=playing&&room.setup.mode==='explore'?game?.f?.me.main:prefs.gun;
+  const classic=playing&&!room.offline&&room.setup.rules!=='1.2';
+  const action=pistol?(playing?btn('sidearm','切换至手枪','gold'):btn('close','固定副武器 · 返回','dark')):
+    btn('equip',previewGun===equipped?'已装备':playing&&room.setup.mode==='control'?'下次复活装备':'装备武器','gold');
+  modal('arsenal','武器库','<div class="gunNav">'+GUNS.map((a,i)=>btn('gun',a.name,'choice '+(i===previewGun?'selected':''),'data-v="'+i+'"')).join('')+'</div>'+
+    '<div class="preview"><canvas id="gunPreview"></canvas><strong>'+g.title+'</strong><em>'+(g.id==='sr'?'4× / 8×':g.zoom+'×')+'</em><small>拖动旋转</small></div>'+
+    (classic?'<p>旧版房间沿用原有伤害和射程，距离演算可在大厅查看。</p>':rangePanel(g))+actions(!playing&&g.id==='sr'?btn('practice','方塔试枪'):'',action),true);
+  if(!classic)bindRange(g,distanceTest,v=>{distanceTest=v});
   const canvas=$('#gunPreview');
   try{const {preview}=await import('./models.js');if(canvas?.isConnected)stopPreview=preview(canvas,previewGun)}
   catch(err){console.error(err);notice('无法显示武器模型，请检查 WebGL')}
@@ -175,10 +183,11 @@ function pause(){
   if(playState!=='play'||!room)return;
   const s=room.setup;
   const offline=ws.offline;
-  modal('pause',MODES[s.mode]+'　'+setupLine(s),
+  modal('pause',s.practice?'方塔试枪':MODES[s.mode]+'　'+setupLine(s),
+    (s.practice?'<p>三个标靶，每个 100 生命。蓝靶有护甲，击落 4 秒后复位。可在武器库换枪。</p>':'')+
     (offline?'':row('房间码　<em>'+room.code+'</em>',btn('copy','复制邀请'))+invitation())+
     '<div class="panelActions">'+btn('settings','设置')+btn('guide','作战指南')+(offline?'':btn('chat','发消息'))+(s.mode!=='survival'?btn('arsenal','武器库'):'')+'</div>'+
-    '<p style="margin-top:14px">'+(offline?'本机对局已暂停。':'联机对局仍在进行。')+'</p>'+
+    '<p style="margin-top:14px">'+(offline?'本机对局已暂停。':s.rules==='1.2'?'联机对局仍在进行。':'旧版房间沿用原有地图和伤害。联机对局仍在进行。')+'</p>'+
     actions(btn('leave','离开对局'),btn('close','继续作战','gold')));
 }
 function result(f){
@@ -187,12 +196,12 @@ function result(f){
   const won=team?winner===roster(me)?.team:winner===me;
   const title=team?(winner===0?'平局':won?'作战胜利':'作战失利'):won?'最后的幸存者':p.place?'本局排名  #'+p.place:'本局结束';
   const score=team?f.scores.join('  :  '):winner?esc(roster(winner)?.name||'玩家')+' 胜出':'本局结束';
-  const stats=[['淘汰',p.kills??0],['伤害',f.me?.damage??0],['救援',p.helps??0],['用时',Math.floor(f.t/60)+'分'+Math.floor(f.t%60)+'秒']];
+  const stats=[['淘汰',p.kills??0],['伤害',f.me?.damage??0],team?['救援',p.helps??0]:['最远命中',(f.me?.longest||0)+' m'],['用时',Math.floor(f.t/60)+'分'+Math.floor(f.t%60)+'秒']];
   const summary='<div class="resultSummary"><strong>'+score+'</strong>'+stats.map(([key,value])=>'<div><small>'+key+'</small><b>'+value+'</b></div>').join('')+'</div>';
   const next=host()?(ws.offline?'':btn('regroup','重新集结'))+btn('start','再来一局','gold'):
     '<span class="resultHint">等待房主开始下一局</span>';
   const table='<div class="resultList" tabindex="0" aria-label="本局战绩">'+
-    (f.done.reason==='walkover'?'<p>其他对手已离开，本局提前结束。</p>':'')+game.scoreboard(f)+'</div>';
+    (f.done.reason==='walkover'?'<p>其他对手已离开，本局提前结束。</p>':'')+(f.me?.recap&&GUNS[f.me.recap.g]?'<p>最后交火　'+GUNS[f.me.recap.g].title+' · '+(+f.me.recap.d)+' m · 命中 '+(+f.me.recap.hits)+' 次 · 护甲抵消 '+(+f.me.recap.blocked)+(f.me.recap.head?' · 爆头':'')+'</p>':'')+game.scoreboard(f)+'</div>';
   modal('result',title,summary+table+actions(btn('leave','返回大厅',host()?'dark':'gold'),next),true,true);
   $('#panelHead').insertAdjacentHTML('beforeend','<button type="button" class="exitResult" data-a="leave">'+icon('exit',18)+'返回大厅</button>');
   bridge.report('result',room.setup.mode+' / '+f.players.length);
@@ -211,12 +220,12 @@ function copy(){
   bridge.copy((publicLobby?publicOrigin:'http://'+address)+'/?room='+room.code);
   notice('邀请链接已复制　房间码 '+room.code);
 }
-function enter(kind){
+function enter(kind,practice=false){
   if(kind==='quick'&&!ws?.offline)switchLocal();
   if(!online||ws.readyState!==1){notice('正在连接对局服务器，请稍后重试');return}
   if(entering)return;
   if(kind==='join'&&joinCode.trim().length!==6){notice('请输入 6 位房间码');return}
-  const s=kind==='create'?form:{...prefs,fill:true};
+  const s=practice?{...prefs,mode:'explore',practice:true,gun:2,fill:false}:kind==='create'?form:{...prefs,fill:true};
   entering=true;send({type:'enter',kind,...s,code:joinCode});
   setTimeout(()=>entering=false,3500);
 }
@@ -386,9 +395,15 @@ document.addEventListener('click',e=>{
       prefs.name=n;persist();display();resetDialog();break;
     }
     case 'guide':guide();break;
-    case 'arsenal':previewGun=prefs.gun;arsenal();break;
+    case 'arsenal':previewGun=room?.setup.practice?game.self.gun:prefs.gun;distanceTest=10;arsenal();break;
+    case 'sidearm':if(playState==='play')game.act('slot',1);close();break;
     case 'gun':previewGun=+v;arsenal();break;
-    case 'equip':prefs.gun=previewGun;persist();if(playState==='play')send({type:'do',cmd:'loadout',value:previewGun});close();break;
+    case 'equip':
+      if(previewGun===5)break;
+      if(!room?.setup.practice){prefs.gun=previewGun;persist()}
+      if(playState==='play')send({type:'do',cmd:'loadout',value:previewGun});
+      close();break;
+    case 'practice':resetDialog();bridge.vibrate();enter('quick',true);break;
     case 'rooms':case 'public':publicLobby=a==='public';joinCode='';rooms();break;
     case 'backRooms':rooms();break;
     case 'scan':bridge.scan();break;

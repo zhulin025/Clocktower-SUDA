@@ -1,6 +1,7 @@
+import {atlasShader} from './turf.js';
 import {imageURL} from './bundled.js';
 import * as T from 'three';
-import {random} from '/shared/rules.js';
+import {random} from '../shared/rules.js';
 
 // One stone, brick, wood and ground atlas for all static building batches.
 export const tiles={white:0,brick:1,red:2,grey:3,stone:4,plaster:5,wood:6,deck:7,lawn:8,road:9,paver:10,concrete:11,wall:12,cloth:13,rooftile:14,masonry:15};
@@ -35,12 +36,6 @@ function pattern(index){
       }
     }
   }
-  if(index===8){
-    for(let i=0;i<67000;i++){
-      c.strokeStyle=rand()<.55?'#35512466':'#ced38278';const x=rand()*512,y=rand()*512;
-      c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*2.7,y+rand()*4);c.stroke();
-    }
-  }
   if(index===10){
     for(let j=0;j<12;j++)for(let i=-1;i<=6;i++){
       const x=(i+(j%2)/2)*512/6,y=j*512/12;
@@ -48,7 +43,7 @@ function pattern(index){
       c.strokeStyle='#645f5466';c.strokeRect(x,y,512/6,512/12);c.strokeStyle='#ffffff4a';c.strokeRect(x+1,y+1,83,41);
     }
   }
-  if(index)grain(c,index===9?92000:18500,'#110b06',index===9?.34:.13);
+  if(index&&index!==8)grain(c,index===9?92000:18500,'#110b06',index===9?.34:.13);
   return c;
 }
 export async function atlas(){
@@ -65,18 +60,7 @@ export async function atlas(){
   }));
   const tex=texFrom(total);
   const mat=new T.MeshLambertMaterial({map:tex,vertexColors:true});
-  mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float tileID; varying float vTile;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vTile = tileID;');
-    shader.fragmentShader='varying float vTile;\n'+shader.fragmentShader.replace('#include <map_fragment>',[
-      'vec2 cell=vec2(mod(vTile,4.),floor(vTile*.25));',
-      'vec2 dx=dFdx(vMapUv), dy=dFdy(vMapUv);',
-      'float footprint=max(length(dx),length(dy));',
-      'float border=clamp(footprint*1.18,.005,.135);',
-      'float grad=.25*min(1.,.096/max(.001,footprint));',
-      'vec2 artUV=.25*(cell+clamp(fract(vMapUv),border,1.-border));',
-      'diffuseColor*=textureGrad(map,artUV,grad*dx,grad*dy);'
-    ].join('\n'));
-  };
+  mat.onBeforeCompile=atlasShader;
   return mat;
 }
 const palette=new Map();

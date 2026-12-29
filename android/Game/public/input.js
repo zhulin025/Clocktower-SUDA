@@ -1,4 +1,4 @@
-import {clamp,inputBase,wrap} from '/shared/rules.js';
+import {clamp,inputBase,scopePower,wrap} from '/shared/rules.js';
 import {icon} from './icons.js';
 const $=s=>document.getElementById(s);
 export class Controller{
@@ -9,10 +9,11 @@ export class Controller{
     this.mobile=true;
     const m=$('mobile');
     m.innerHTML='<div id="stick"><i></i></div>'+[
-      ['shoot',icon('target',35)],['ads','瞄准'],['jump','跳跃'],['use','互动'],['med','急救'],['reload','换弹'],['switch','切枪'],['crouch','蹲'],['smoke','烟'],['flash','闪'],['map','地图']
+      ['shoot',icon('target',35)],['ads','瞄准'],['zoom','4×'],['jump','跳跃'],['use','互动'],['med','急救'],['reload','换弹'],['switch','切枪'],['crouch','蹲'],['smoke','烟'],['flash','闪'],['map','地图']
     ].map(([k,s])=>'<button class="touchBtn" data-touch="'+k+'">'+s+'</button>').join('');
     m.querySelector('[data-touch=shoot]').setAttribute('aria-label','射击');
     $('stick').setAttribute('aria-label','移动摇杆');
+    m.querySelector('[data-touch=zoom]').hidden=true;
     document.body.classList.toggle('touch',this.mobile);
     m.addEventListener('pointerdown',e=>this.mobileDown(e));
     m.addEventListener('pointermove',e=>this.mobileMove(e));
@@ -33,7 +34,12 @@ export class Controller{
       }
       this.tip();
     });
-    this.look.addEventListener('wheel',e=>{if(this.enabled())this.game.act('slot',this.game.f?.me.slot===0?1:0)},{passive:true});
+    this.look.addEventListener('wheel',e=>{
+      if(!this.enabled()||!e.deltaY)return;
+      if(this.v.ads&&this.game.self?.gun===2){this.lowZoom=e.deltaY>0;return}
+      if(performance.now()-(this.lastWheel??-1e3)<210)return;
+      this.lastWheel=performance.now();this.game.act('slot',this.game.f?.me.slot===0?1:0);
+    },{passive:true});
     document.addEventListener('contextmenu',e=>{if(this.active)e.preventDefault()});
     window.addEventListener('keydown',e=>this.key(e,true));
     window.addEventListener('keyup',e=>this.key(e,false));
@@ -56,7 +62,8 @@ export class Controller{
   locked(){return document.pointerLockElement===this.look}
   enabled(){return this.active&&!this.game.contextLost&&!this.blocked&&!this.opened&&!this.chatting}
   rotate(dx,dy,touch=false){
-    const k=this.game.opts.sensitivity*(touch?.0043:.0021)*(this.v.ads?(this.game.self?.gun===2?.235:.54):1);
+    const power=this.v.ads&&this.game.self?scopePower(this.game.self.gun,this.lowZoom):1;
+    const k=this.game.opts.sensitivity*(touch?.0043:.0021)/power;
     if(this.game.self?.vehicle){
       if(dx||dy){
         this.game.orbit=wrap(this.game.orbit+clamp(dx,-200,200)*k);
@@ -103,7 +110,7 @@ export class Controller{
     $('scores').hidden=true;$('stick').firstElementChild.style.transform='';$('mobile').querySelectorAll('.held').forEach(b=>b.classList.remove('held'));
     if(this.active)this.game.send({type:'in',...this.v,seq:++this.seq});
   }
-  start(){this.clear();this.active=true;this.hideMap();this.everLocked=false;this.freeAim=false;this.blocked=true;this.seq=0}
+  start(){this.clear();this.lowZoom=false;this.active=true;this.hideMap();this.everLocked=false;this.freeAim=false;this.blocked=true;this.seq=0}
   stop(){this.blocked=true;this.active=false;this.clear();this.hideMap();this.unlock();this.endChat(false);this.tip()}
   block(v){this.blocked=v;if(v){this.hideMap();this.endChat(false);this.clear();this.unlock()}this.tip()}
   resume(lock){this.blocked=false;if(lock)this.lock();this.tip()}
@@ -186,6 +193,7 @@ export class Controller{
     if(e.repeat)return;
     this.keys.add(e.code);this.axes();
     switch(e.code){
+      case 'KeyV':if(this.game.self?.gun===2&&this.v.ads)this.lowZoom=!this.lowZoom;break;
       case 'KeyC':this.v.crouch=!this.v.crouch;break;
       case 'ControlLeft':this.v.crouch=true;break;
       case 'KeyE':this.use();break;
@@ -211,6 +219,7 @@ export class Controller{
     switch(key){
       case 'stick':this.mobileMove(e);break;
       case 'shoot':if(this.game.self?.out)this.game.watchNext();else this.fire();break;
+      case 'zoom':this.lowZoom=!this.lowZoom;break;
       case 'ads':this.v.ads=!this.v.ads;button.classList.toggle('held',this.v.ads);break;
       case 'jump':this.jump();break;
       case 'use':this.use();break;

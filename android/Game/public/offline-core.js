@@ -87,7 +87,8 @@ export function localMatch(world,send,timer=clock){
       const difficulty=['easy','normal','hard'].includes(m.difficulty)?m.difficulty:'normal';
       const size=mode==='control'&&Number(m.size)===8?8:configs[mode].size;
       // An old multiplayer preference must not leave the player alone.
-      setup={mode,size,fill:mode!=='explore',difficulty};
+      setup={mode,size,fill:mode!=='explore',difficulty,rules:'1.2'};
+      if(mode==='explore'&&m.practice===true)setup.practice=true;
       member={id:'local',name:String(m.name||'').replace(/[<>\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,14)||'东吴先锋',
         gun:clamp(Math.floor(Number(m.gun)||0),0,4)};
       emit({type:'identity',id:member.id,token:'',code});
@@ -112,7 +113,7 @@ export function localMatch(world,send,timer=clock){
     }
     if(!ready)return;
     if(m.type==='in'&&!paused)sim.setInput(player,m);
-    if(m.type==='do'&&(!paused||m.cmd==='loadout')){
+    if(m.type==='do'&&(!paused||m.cmd==='loadout'||m.cmd==='slot'&&setup.mode==='explore')){
       if(m.cmd==='loadout'&&Number.isInteger(m.value))member.gun=clamp(m.value,0,4);
       sim.command(player,m.cmd,m.value);
     }

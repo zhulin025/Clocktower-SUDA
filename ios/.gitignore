@@ -12,3 +12,4 @@ Release/
 *.pem
 *.key
 *.cer
+/ClocktowerUI.xcodeproj/

@@ -1,10 +1,13 @@
-import {STEP,GUNS,DROPS,BOUNDS,EYE,dist,dist3,yawTo,inputBase,forward,clamp,mix,flight,FLIGHT_TIME,configs,random,wrap} from './shared/rules.js';
-import {move,global,nearestLoot,visibleBetween,lookRay} from './shared/world.js';
+import {STEP,GUNS,shotDamage,resolveHit,DROPS,BOUNDS,EYE,dist,dist3,yawTo,inputBase,forward,clamp,mix,flight,FLIGHT_TIME,configs,random,wrap} from './shared/rules.js';
+import {advanceSupplies} from './shared/supplies.js';
+import {targetsFor,firingLine} from './shared/drills.js';
+import {trace,shotDirection} from './shared/ballistics.js';
+import {TOWER,towerAction,towerTop} from './shared/tower.js';
+import {move,global,local,nearestLoot,visibleBetween} from './shared/world.js';
 import {createFleet,nearestVehicle,drive,dismountPoint,stateOf} from './shared/vehicles.js';
 import {Navigation} from './navigation.mjs';
 
 const callsigns=['白鹭','凌风','夜舟','长空','银杏','远山','风铃','黑豹','白露','雾松','石榴','山雀','沙丘','猎隼','飞鱼','红杉','阿满','寒星','沧浪','白鹭洲','青石','河豚','海潮','林深','锋芒','枫桥','东篱','飞熊','寒山','汀兰','青苔','初雪'];
-const fromPoint=(a,dir,d)=>({x:a.x+dir.x*d,y:a.y+dir.y*d,z:a.z+dir.z*d});
 const end=(p,y=0)=>({x:p.x,y:p.y+y,z:p.z});
 const decimal=x=>Math.round(x*100)/100;
 const finite=x=>Number.isFinite(x)?x:0;
@@ -12,17 +15,12 @@ const angled=v=>Math.round(v*1000)/1000;
 const spawns=[[-23,18],[-31,24],[-14,24],[-35,11],[-9,13],[-35,1],[-15,17],[-27,8], [18,-73],[2,-79],[-19,-74],[31,-60],[23,-55],[29,-34],[8,-72],[-21,-78]];
 const validGuns=(mode,gun)=>mode==='survival'?5:clamp(Math.floor(finite(gun)),0,4);
 const equipment=(gun)=>({gun,mag:GUNS[gun].mag,reserve:GUNS[gun].stock});
-function circleHit(p,y,r,origin,d){
-  const x=p.x-origin.x,z=p.z-origin.z,h=p.y+y-origin.y;
-  const along=x*d.x+h*d.y+z*d.z;
-  if(along<=0)return Infinity;
-  const a=r*r-(x*x+h*h+z*z-along*along);
-  return a<0?Infinity:along-Math.sqrt(a);
-}
 export class Round{
   constructor(world,setup={},members=[],seed=Date.now()){
 
     this.mode=Object.hasOwn(configs,setup.mode)?setup.mode:'control';this.team=this.mode==='control';this.br=this.mode==='survival';
+    this.practice=this.mode==='explore'&&setup.practice===true;
+    this.plates=this.practice?targetsFor(world.byId.fangta):[];
     this.fleet=createFleet(world,this.mode);this.world=world.withFleet(this.fleet);this.nav=new Navigation(this.world);
     const spec=configs[this.mode];this.size=this.team&&+setup.size===8?8:spec.size;this.seconds=spec.seconds;this.limit=spec.limit;
     this.fill=setup.fill!==false&&this.mode!=='explore';this.difficulty=['easy','normal','hard'].includes(setup.difficulty)?setup.difficulty:'normal';
@@ -32,6 +30,7 @@ export class Round{
     const finish=this.world.safe(...this.pick([[-16,-22],[-26,-56],[-32,-166],[-58,-277],[-99,-378],[62,-105],[-64,-563],[-10,-12]]));
     this.final={x:finish.x,z:finish.z,r:3};
     this.zone=this.br?{...this.initial}:null;
+    this.cargo=[];this.released=[];
     this.distribute();
     for(const member of members)this.add(member);
     this.botNo=0;this.dropOffset=Math.floor(this.rand()*DROPS.length);
@@ -47,7 +46,7 @@ export class Round{
     let i=this.players.findIndex(p=>p.bot&&!member.bot&&(!this.br||p.alive));
     if(i<0&&this.players.length>=this.size)return null;
     const old=this.players[i],team=this.team?(old?.team||([1,2].sort((a,b)=>this.players.filter(p=>p.team===a).length-this.players.filter(p=>p.team===b).length)[0])):0;
-    const p={id:member.id,name:member.name,bot:!!member.bot,loadout:member.gun,team,kills:0,deaths:0,helps:0,score:0,damage:0,place:0,lastHit:-20,seq:0,ping:0,ai:{path:[],target:null,next:0,scan:0,block:0,changed:0,throw:8+this.rand()*10}};
+    const p={id:member.id,name:member.name,bot:!!member.bot,loadout:member.gun,team,kills:0,deaths:0,helps:0,score:0,damage:0,longest:0,place:0,lastHit:-20,seq:0,ping:0,ai:{path:[],target:null,next:0,scan:0,block:0,changed:0,throw:8+this.rand()*10}};
     if(i>=0)this.players.splice(i,1,p);else this.players.push(p);
     this.spawn(p);
     if(this.br&&this.time>0){
@@ -69,7 +68,7 @@ export class Round{
       if(other.ai.target===p)other.ai.target=null;
     }
     if(this.fill){
-      p.bot=true;
+      p.bot=true;p.guide=null;
       if(p.air){p.drop=this.pick(DROPS);p.exit=this.time+.85}
       p.id='b'+this.botNo++;p.name=callsigns[this.botNo%callsigns.length];p.disconnected=false;
       p.input=inputBase();p.ai.next=0;
@@ -96,16 +95,37 @@ export class Round{
       yaw=yawTo(pos,this.points[team===1?0:1]);
     }else if(this.br){pos=flight(this.time/FLIGHT_TIME);yaw=pos.yaw}
     else pos=this.world.safe(1+this.players.length*1.8,-19);
-    const gun=validGuns(this.mode,p.loadout);
+    if(this.practice){
+      pos=firingLine(this.world.byId.fangta);
+      yaw=yawTo(pos,this.plates[0]);
+    }
+    const gun=this.practice?2:validGuns(this.mode,p.loadout);
     Object.assign(p,pos,{hp:100,armor:this.br?0:35,alive:true,ground:!this.br,vy:0,yaw,pitch:0,crouch:false,moving:false,ads:false,run:false,
       air:this.br?'plane':'',vehicle:0,rider:false,down:0,med:this.br?1:2,smoke:1,flash:1,
       items:[equipment(gun),equipment(5)],slot:gun===5?1:0,...equipment(gun),
-      input:{...inputBase(),yaw,pitch:0},shield:this.time+3.2,fireAt:0,volley:0,action:null,actionEnd:0,blinded:0,respawn:0,killer:'',reviver:'',trigger:false,jump:false,drop:null});
+      input:{...inputBase(),yaw,pitch:0},shield:this.time+3.2,guide:null,stairGoal:0,recap:null,fireAt:0,volley:0,action:null,actionEnd:0,blinded:0,respawn:0,killer:'',reviver:'',trigger:false,jump:false,drop:null});
     Object.assign(p.ai,{path:[],next:0,scan:0,target:null,block:0,changed:0,goal:null});
+    if(this.practice){
+      p.shield=0;
+      p.input.pitch=p.pitch=Math.atan2(this.plates[0].y-p.y-EYE(p),dist(p,this.plates[0]));
+    }
     if(p.bot&&this.br){
       const id=(this.botNo-1+this.dropOffset)%DROPS.length;
       const d=DROPS[id];
       p.drop=this.world.safe(d.x+this.rand()*116-58,d.z+this.rand()*112-56);
+      if(d.name==='方塔'&&this.botNo<=DROPS.length){
+        // A forced early climb let the same bot take the rifle before
+        // a normal glide could reach it in every match. Vary the approach.
+        const plan=this.rand();
+        const rush=this.difficulty==='easy'?0:this.difficulty==='hard'?.29:.12;
+        if(plan<rush){
+          p.ai.tower=true;
+          const approach=global(this.world.byId.fangta,0,-22-this.rand()*16);
+          p.drop=this.world.safe(approach.x,approach.z);
+        }else if(plan<.79){
+          p.ai.towerAt=37+this.rand()*24;
+        }
+      }
       p.exit=clamp((p.drop.z+884)/1010*FLIGHT_TIME-1.2+this.rand()*2,.2,20.92);
     }
   }
@@ -114,11 +134,19 @@ export class Round{
     this.loot.push(l);return l;
   }
   distribute(){
+    if(this.practice)return;
     if(this.team){
       for(const [x,z] of [[-30,-24],[0,-36],[23,-6],[-64,14],[-22,-60],[32,-56],[-11,7]])this.item('med',this.world.safe(x,z));
       return;
     }
     for(const b of this.world.buildings){
+      if(b.style==='tower'){
+        // One contested rifle per round. Nothing floats in the stair shaft.
+        this.item(2,global(b,0,TOWER.front,towerTop));
+        this.item('ammo',global(b,2.62,1.56,towerTop));
+        for(const [f,t]of [[1,'armor'],[2,'med'],[3,'smoke']])this.item(t,global(b,-2.64,2.32,b.base+b.step*f));
+        continue;
+      }
       for(let f=0;f<b.floors;f++){
         const n=f===0?3:1;
         for(let k=0;k<n;k++) {
@@ -133,6 +161,7 @@ export class Round{
     if(!p?.alive||this.done||!v)return;
     p.seq=finite(v.seq);
     p.input={x:clamp(finite(v.x),-1,1),z:clamp(finite(v.z),-1,1),yaw:wrap(finite(v.yaw)),pitch:clamp(finite(v.pitch),-1.5,1.48),run:!!v.run,crouch:!!v.crouch,ads:!!v.ads,fire:!!v.fire,brake:!!v.brake,interact:!!v.interact,dive:!!v.dive};
+    if(p.guide&&(p.input.x||p.input.z||v.jump||v.tap||v.fire||v.ads))p.guide=null;
     if(v.jump)p.jump=true;
     if(v.tap)p.trigger=true;
     p.lastPacket=this.time;
@@ -158,8 +187,22 @@ export class Round{
       else {
         if(p.slot!==0)p.items[p.slot]={gun:p.gun,mag:p.mag,reserve:p.reserve};
         const old=p.items[0].gun;
-        if(old!==5&&old!==t)extra=this.item(old,end(l));
+        if(old!==5&&old!==t){
+          // Leave the exchanged primary at the adjacent rack, away from the
+          // stair prompt and the ammunition rack on the opposite side.
+          const tower=this.world.byId.fangta,nest=global(tower,0,TOWER.front,towerTop);
+          extra=this.item(old,dist3(l,nest)<.22?global(tower,-2.72,1.98,towerTop):end(l));
+        }
         p.items[0]=equipment(t);Object.assign(p,p.items[0],{slot:0,action:null,volley:0});
+      }
+    }else if(t==='supply'){
+      p.armor=100;p.med++;p.smoke++;p.reserve+=GUNS[p.gun].mag*3;
+      const crate=this.cargo.find(c=>c.id===l.id);
+      if(crate){
+        this.cargo.splice(this.cargo.indexOf(crate),1);
+        for(const a of this.players)if(a.ai.supply===crate){
+          a.ai.supply=null;a.ai.next=0;a.ai.path=[];
+        }
       }
     }else if(t==='armor')p.armor=100;
     else if(t==='ammo')p.reserve+=GUNS[p.gun].mag*3;
@@ -204,12 +247,16 @@ export class Round{
     if(v.parking&&Math.abs(v.speed)<2)this.exit(p);
   }
   warp(p,pos,b){
-    Object.assign(p,pos,{vy:0,ground:true,yaw:yawTo(pos,b),pitch:0,action:null});
-    p.pitch=b.id==='fangta'?.41:b.id==='gate'?.255:b.floors?.115:.061;
+    Object.assign(p,pos,{vy:0,ground:true,stairGoal:0,yaw:yawTo(pos,b),pitch:0,action:null});
+    p.pitch=b.id==='fangta'?.18:b.id==='gate'?.255:b.floors?.115:.061;
     p.input.yaw=p.yaw;p.input.pitch=p.pitch;this.event('warp',{id:p.id,yaw:p.yaw,pitch:p.pitch});
   }
   command(p,cmd,v){
     if(!p?.alive||this.done||p.down)return;
+    if(p.guide&&cmd!=='ping'){
+      p.guide=null;
+      if(cmd==='use')return;
+    }
     if(cmd==='ping'&&this.time-(p.lastPing??-9)>.65){
       let x=clamp(finite(v?.x),BOUNDS.l,BOUNDS.r),z=clamp(finite(v?.z),BOUNDS.t,BOUNDS.b);
       if(!this.world.onSite(x,z))({x,z}=this.world.safe(x,z));
@@ -227,7 +274,7 @@ export class Round{
       const b=this.world.byId[v];
       if(p.vehicle)this.exit(p,true);
       if(!b.floors){
-        const look={gate:[1,-15],northgate:[0,22],fangta:[-4,19],west_gate:[-2,11],dongwubridge:[-74,18]}[v]||[0,10];
+        const look={gate:[1,-15],northgate:[0,22],west_gate:[-2,11],dongwubridge:[-74,18]}[v]||[0,10];
         const spot=global(b,...look),pos=this.world.safe(spot.x,spot.z);
         this.warp(p,pos,b);return;
       }
@@ -239,7 +286,7 @@ export class Round{
         let clear=true;
         for(let l=.26;l<d-b.exits[1];l+=.26){
           const x=a.x+b.s*l,z=a.z-b.c*l;
-          if(!this.world.onSite(x,z)||!this.world.free(x,0,z,.38)){clear=false;break}
+          if(!this.world.onSite(x,z)||!this.world.free(x,b.style==='tower'?b.base:0,z,.38)){clear=false;break}
         }
         if(clear){pos=a;break}
       }
@@ -272,7 +319,9 @@ export class Round{
         return;
       }
       if(!p.action&&this.board(p,nearestVehicle(this.world,p)))return;
-      this.pickup(p,this.nearLoot(p));return;
+      const l=this.nearLoot(p),tower=this.world.byId.fangta,way=towerAction(tower,p);
+      if(way&&!l){this.stairAssist(p,tower,way);return}
+      this.pickup(p,l);return;
     }
     if(p.action)return;
     const g=GUNS[p.gun];
@@ -285,6 +334,38 @@ export class Round{
       this.grenades.push({t:cmd,...end(p,EYE(p)-.12),vx:a.x*16,vy:a.y*16+4,vz:a.z*16,owner:p.id,at:this.time+1.35});
       this.event('throw',{id:p.id,t:cmd});
     }
+  }
+  stairAssist(p,b,way){
+    const sign=local(b,p.x,p.z).z>0?1:-1;
+    const entry=global(b,0,sign*2.68,b.base),top=global(b,0,TOWER.front,towerTop);
+    const atDoor=way>0&&p.y<.15;
+    const route=this.nav.interior(b,atDoor?entry:p,way>0?top:entry);
+    if(atDoor){
+      route.unshift(entry);
+      if(Math.abs(local(b,p.x,p.z).z)>5.45)route.unshift(global(b,0,sign*5.46));
+    }else if(way<0)route.push(global(b,0,sign*6.12));
+    p.stairGoal=way;
+    p.guide={way,route,until:this.time+24,yaw:p.yaw,pitch:p.pitch};
+    p.volley=0;
+  }
+  guidedInput(p){
+    const a=p.guide;
+    // Follow physical treads at walking speed. The player stays vulnerable.
+    while(a.route.length&&dist(a.route[0],p)<.18&&Math.abs(p.y-a.route[0].y)<.45)a.route.shift();
+    if(!a.route.length||this.time>a.until||p.disconnected||p.down){
+      p.guide=null;
+      if(!a.route.length){
+        p.stairGoal=0;
+        a.yaw=yawTo(this.world.byId.fangta,p);a.pitch=a.way>0?-.12:0;
+        this.event('arrival',{id:p.id,yaw:a.yaw,pitch:a.pitch,way:a.way});
+      }
+      p.input={...inputBase(),yaw:a.yaw,pitch:a.pitch};
+      return p.input;
+    }
+    const next=a.route[0],dir=yawTo(p,next);
+    a.yaw=wrap(a.yaw+clamp(wrap(dir-a.yaw),-.154,.154));
+    a.pitch=mix(a.pitch,clamp((next.y-p.y)/Math.max(1,dist(p,next))*.48-.09,-.32,.18),.18);
+    return {...inputBase(),yaw:a.yaw,pitch:a.pitch,x:Math.sin(dir-a.yaw),z:Math.cos(dir-a.yaw)};
   }
   updateAction(p){
     if(!p.action)return;
@@ -359,42 +440,48 @@ export class Round{
     p.mag--;
     if(p.volley)p.volley--;
     p.fireAt=Math.max(this.time-STEP*.8,p.fireAt)+(gun.burst&&!p.volley?gun.recover:gun.delay);
-    p.shield=0;
+    p.shield=0;p.lastShot=this.time;
     const origin=end(p,EYE(p)),e={id:p.id,g:p.gun,x:decimal(origin.x),y:decimal(origin.y),z:decimal(origin.z)};
-    const hits=new Map;
+    const hits=new Map(),targets=this.mode==='explore'?[]:this.players.filter(q=>this.enemy(p,q));
     for(let i=0;i<bits;i++){
-      const spread=gun.spread*(bits===1?(p.ads?.36:1)+(p.moving?.76:0):1)+(p.gun===2&&!p.ads?.043:0);
-      const dir=forward(p.yaw+(this.rand()-.5)*spread*2,p.pitch+(this.rand()-.5)*spread*2);
-      let len=lookRay(this.world,p,dir,gun.range),victim=null,head=false;
-      for(const other of this.players) {
-        if(!this.enemy(p,other)||dist(p,other)>len+.5)continue;
-        const size=EYE(other),hd=circleHit(other,size,.205,origin,dir);
-        const body=Math.min(circleHit(other,size*.70,.336,origin,dir),circleHit(other,size*.48,.32,origin,dir),circleHit(other,size*.22,.245,origin,dir));
-        if(Math.min(hd,body)<len){
-          len=Math.min(hd,body);victim=other;head=hd<body;
-        }
-      }
-      if(!i||victim)Object.assign(e,{tx:decimal(origin.x+dir.x*len),ty:decimal(origin.y+dir.y*len),tz:decimal(origin.z+dir.z*len)});
-      if(victim&&victim.shield<this.time){
-        const prev=hits.get(victim)||{amount:0,head:false};
-        const amount=gun.damage*(head?1.85:1)*clamp(1.17-len/gun.range*.64,.52,1);
-        prev.amount+=amount*(p.bot?.72:1);prev.head||=head;hits.set(victim,prev);
+      const dir=shotDirection(p,gun,i,this.rand);
+      const {victim,len,distance,head}=trace(this.world,origin,dir,gun.range,targets,this.plates);
+      if(!i||victim)Object.assign(e,{miss:!victim&&len>=gun.range,tx:decimal(origin.x+dir.x*len),ty:decimal(origin.y+dir.y*len),tz:decimal(origin.z+dir.z*len)});
+      if(victim&&(!victim.shield||victim.shield<=this.time)){
+        const hit=hits.get(victim)||{distance,count:0,heads:0};
+        hit.count++;if(head)hit.heads++;
+        hits.set(victim,hit);
       }
     }
     e.hit=hits.size>0;this.event('shot',e);
-    for(const [q,hit]of hits)this.hurt(q,hit.amount,p,hit.head);
+    for(const [q,hit]of hits){
+      const amount=shotDamage(gun,hit.distance,hit.count,hit.heads);
+      if(this.practice){
+        const {loss,wear,blocked}=resolveHit(amount,q.armor,q.hp);
+        q.hp-=loss;q.armor-=wear;
+        if(!q.hp){q.reset=this.time+4;p.score++}
+        this.event('hit',{id:p.id,who:q.id,g:p.gun,n:loss,d:Math.round(hit.distance),plate:true,
+          blocked,broken:wear>0&&!q.armor,left:q.hp});
+      }else this.hurt(q,amount,p,hit.distance,hit.heads>0);
+    }
   }
-  hurt(p,n,by=null,head=false) {
+  hurt(p,n,by=null,distance=0,head=false) {
     if(!p.alive||this.mode==='explore'||p.air)return;
-    const absorb=by?Math.min(n*.42,p.armor):0;
-    p.armor-=absorb;
-    const damage=Math.ceil(n-absorb);
-    p.hp-=damage;p.lastHit=this.time;
+    const {loss,wear,blocked}=resolveHit(n,by?p.armor:0,p.hp);
+    if(!loss)return;
+    p.armor-=wear;
+    p.hp-=loss;p.lastHit=this.time;
+    if(by)p.guide=null;
     if(p.action==='heal')p.action=null;
     if(by){
-      by.damage+=damage;
-      this.event('hit',{who:p.id,id:by.id,n:damage,head,yaw:yawTo(p,by)});
-    }
+      by.damage+=loss;
+      const d=Math.round(distance),g=by.gun;
+      by.longest=Math.max(by.longest,d);
+      const last=p.recap;
+      const same=last&&last.id===by.id&&this.time-last.at<=5;
+      p.recap={id:by.id,g,d,head,at:this.time,hits:same?last.hits+1:1,loss:loss+(same?last.loss:0),blocked:blocked+(same?last.blocked:0)};
+      this.event('hit',{who:p.id,id:by.id,n:loss,d,g,head,blocked,broken:wear>0&&p.armor===0,yaw:yawTo(p,by)});
+    }else p.recap=null;
     if(p.hp>0)return;
     p.volley=0;
     if(p.vehicle)this.exit(p,true);
@@ -403,10 +490,10 @@ export class Round{
         const buddy=this.players.find(t=>t.id===p.buddy);if(buddy)buddy.reviver='';
       }
       p.down=this.time+9;p.armor=0;p.hp=50;p.killer=by.id;p.action=null;p.ads=false;p.shield=this.time+1.3;
-      this.event('down',{id:by.id,who:p.id});by.score+=20;
-    }else this.kill(p,by,head);
+      this.event('down',{id:by.id,who:p.id,d:p.recap.d,head});by.score+=20;
+    }else this.kill(p,by);
   }
-  kill(p,by,head=false) {
+  kill(p,by) {
     if(!p.alive)return;
     if(p.vehicle)this.exit(p,true);
     p.alive=false;p.hp=0;p.action=null;p.down=0;p.reviver='';
@@ -416,7 +503,7 @@ export class Round{
       p.place=this.players.filter(a=>a.alive).length+1;
       const l=this.item(p.items[0].gun===5?'armor':p.items[0].gun,end(p));this.event('drop',{l});
     }
-    this.event('kill',{id:by?.id,who:p.id,g:by?.gun,head});
+    this.event('kill',{id:by?.id,who:p.id,g:by?(p.recap?.g??by.gun):undefined,d:by?p.recap?.d:undefined,head:!!(by&&p.recap?.head)});
   }
   projectiles(){
     this.smokes=this.smokes.filter(s=>s.until>this.time);
@@ -463,8 +550,9 @@ export class Round{
           if(q.down&&!q.reviver&&d<13&&this.visible(p,q,false))buddy=q;
           continue;
         }
-        const sight=this.team?67:t<70?38:t<145?53:86;
-        if(d>sight||q.shield>t||d>best)continue;
+        const reacting=t-p.lastHit<3||t-(q.lastShot??-20)<1.45;
+        const sight=this.team?67:p.gun===2&&p.y>10?170:reacting?105:t<70?38:t<145?53:86;
+        if(d>Math.min(sight,GUNS[p.gun].range)||q.shield>t||d>best)continue;
         if(d>20&&t-q.lastHit>2&&Math.abs(wrap(yawTo(p,q)-p.yaw))>1.93&&t-p.lastHit>3)continue;
         const cost=d+(q.down?27:0)+(!q.bot?4:0);
         if(cost<best&&this.visible(p,q)){best=cost;enemy=q}
@@ -476,7 +564,7 @@ export class Round{
       if(a.target!==enemy){a.target=enemy;a.changed=t+(this.difficulty==='hard'?.18:this.difficulty==='easy'?.68:.36)+r()*.32}
       if(this.br){
         const l=this.nearLoot(p);
-        if(l&&(typeof l.t!=='number'||p.gun===5))this.pickup(p,l);
+        if(l&&(typeof l.t!=='number'||p.gun===5||a.tower&&l.t===2))this.pickup(p,l);
       }
     }
     let target=a.target;
@@ -488,6 +576,10 @@ export class Round{
     }
     if(!target&&p.hp<49&&p.med&&this.time-p.lastHit>1.65)this.command(p,'heal');
     if(!target&&p.mag<GUNS[p.gun].mag*.32&&p.reserve)this.command(p,'reload');
+    if(a.towerAt&&t>=a.towerAt&&!a.supply){
+      a.towerAt=0;
+      if(t<98&&dist(p,this.world.byId.fangta)<155){a.tower=true;a.next=0;a.path=[]}
+    }
     if(t>=a.next||!a.path.length&&t>a.lastRoute+.65){
       a.next=t+4.8+r()*3.5;a.lastRoute=t;
       let goal;
@@ -500,11 +592,24 @@ export class Round{
         if(a.path.length&&dist3(a.goal||goal,goal)<5&&a.block<.8)goal=null;
       }else {
         const inZone=dist(p,this.zone)<this.zone.r*.81;
-        if(inZone&&p.gun===5){
+        const tower=this.world.byId.fangta;
+        if(a.tower&&inZone&&t<124&&dist(tower,this.zone)<this.zone.r-12){
+          const nest=global(tower,0,TOWER.front,towerTop);
+          if(p.y>=towerTop-.12&&dist(p,nest)<.74){
+            a.holdUntil??=t+17;
+            a.next=t+1;
+            if(!target&&t<a.holdUntil)i.yaw=yawTo(tower,nest);
+          }else if(!a.path.length||a.block>.6)goal=nest;
+        }else a.tower=false;
+        if(a.supply){
+          if(!inZone||t>a.supply.land+24||dist(a.supply,this.zone)>this.zone.r-8)a.supply=null;
+          else goal=a.supply;
+        }
+        if(!goal&&!a.tower&&inZone&&p.gun===5){
           let best=160;
           for(const l of this.loot)if(typeof l.t==='number'&&l.y<.2&&dist(p,l)<best){best=dist(p,l);goal=l}
         }
-        if(!goal&&inZone&&t<158){
+        if(!a.tower&&!goal&&inZone&&t<158){
           if(a.path.length&&a.block<.62&&dist(a.goal||p,this.zone)<this.zone.r*.9)return;
           const sector=this.world.buildings.filter(b=>dist(p,b)<105&&dist(b,this.zone)<this.zone.r*.92);
           if(sector.length){
@@ -512,7 +617,7 @@ export class Round{
             goal=global(b,(r()-.5)*b.w*.6,0,b.base+b.step*f);
           }
         }
-        if(!goal&&inZone){
+        if(!a.tower&&!goal&&inZone){
           let best=1e4;
           for(const q of this.players)if(this.enemy(p,q)&&dist3(p,q)<best){
             best=dist3(p,q);goal=end(q);
@@ -521,11 +626,12 @@ export class Round{
             goal=this.world.safe(mix(goal.x,this.zone.x,.35),mix(goal.z,this.zone.z,.35));
           }
         }
-        if(!goal||!inZone){
+        if(!a.tower&&(!goal||!inZone)){
           const offset=Math.min(this.zone.r*.26,45);
           goal=this.world.safe(this.zone.x+(r()-.5)*offset,this.zone.z+(r()-.5)*offset);
         }
       }
+      if(a.tower&&a.holdUntil&&t>=a.holdUntil){a.tower=false;a.next=0}
       if(goal){
         a.goal=goal;a.path=this.nav.route(p,goal);
       }
@@ -538,7 +644,7 @@ export class Round{
       i.yaw+=clamp(wrap(aim-i.yaw),-.27,.27);
       i.yaw=wrap(i.yaw+error*(r()-.5)*2);
       i.pitch=Math.atan2(target.y+EYE(target)*.74-p.y-EYE(p),d)+(r()-.5)*error*2;
-      i.ads=d>17;i.fire=t>=a.changed&&Math.abs(wrap(i.yaw-aim))<.14&&r()<(this.difficulty==='easy'?.17:.43);
+      i.ads=d>17||p.gun===2;i.fire=dist3(p,target)<=GUNS[p.gun].range&&t>=a.changed&&Math.abs(wrap(i.yaw-aim))<.14&&r()<(this.difficulty==='easy'?.17:.43);
       if(t>a.throw&&d>9&&d<27&&this.team){
         a.throw=t+35;
         if(p.hp<45)this.command(p,'smoke');
@@ -582,7 +688,9 @@ export class Round{
     const stages=[[0,0,697],[51,0,697],[100,.52,369],[123,.52,369],[180,.82,182],[193,.82,182],[240,.96,83],[251,.96,83],[295,1,28],[317,1,3]];
     let i=1;while(i<stages.length-1&&this.time>stages[i][0])i++;
     const [a,u,r]=stages[i-1],[b,v,s]=stages[i],k=clamp((this.time-a)/(b-a),0,1),t=mix(u,v,k);
-    this.zone={x:mix(this.initial.x,this.final.x,t),z:mix(this.initial.z,this.final.z,t),r:mix(r,s,k),closing:r!==s,until:b,next:{x:mix(this.initial.x,this.final.x,v),z:mix(this.initial.z,this.final.z,v),r:s}};
+    // During the hold, reveal the actual next circle so there is time to move.
+    const [,nextU,nextR]=stages[r===s?Math.min(i+1,stages.length-1):i];
+    this.zone={x:mix(this.initial.x,this.final.x,t),z:mix(this.initial.z,this.final.z,t),r:mix(r,s,k),closing:r!==s&&this.time<b,until:this.time>=b?this.seconds:b,next:{x:mix(this.initial.x,this.final.x,nextU),z:mix(this.initial.z,this.final.z,nextU),r:nextR}};
     if(this.tick%30===0)for(const p of this.players)if(p.alive&&!p.air&&dist(this.zone,p)>this.zone.r)this.hurt(p,this.time>=309?28:this.time>=235?12:this.time>=152?6:3);
     const remaining=this.players.filter(p=>p.alive);
     if(this.players.length>1&&remaining.length<=1||this.time>this.seconds){
@@ -597,6 +705,8 @@ export class Round{
   step(){
     if(this.done)return;
     this.tick++;this.time=this.tick*STEP;
+    if(this.br)advanceSupplies(this);
+    for(const plate of this.plates)if(!plate.hp&&this.time>=plate.reset){plate.hp=100;plate.armor=plate.maxArmor}
     for(const p of this.players){
       if(!p.alive){
         if(this.team&&this.time>=p.respawn)this.spawn(p);else continue;
@@ -604,7 +714,7 @@ export class Round{
       if(p.down&&this.time>p.down){this.kill(p,this.players.find(x=>x.id===p.killer));continue}
       if(p.bot)this.botThink(p);
       else if(this.time-p.lastPacket>.48||p.disconnected)p.input={...inputBase(),yaw:p.yaw,pitch:p.pitch};
-      const i=p.input;
+      const i=p.guide?this.guidedInput(p):p.input;
       if(p.mark&&p.mark.until<this.time)p.mark=null;
       if(p.vehicle){this.driving(p,i);continue}
       p.yaw=i.yaw;p.pitch=i.pitch;p.ads=i.ads&&!p.down&&!p.action;p.run=i.run&&!p.ads;p.moving=Math.hypot(i.x,i.z)>.12;
@@ -621,13 +731,13 @@ export class Round{
   }
   roster(){return this.players.map(p=>({id:p.id,name:p.name,bot:p.bot,team:p.team,off:!!p.disconnected}))}
   snapshot(){
-    return {type:'frame',rides:stateOf(this.fleet),t:decimal(this.time),scores:this.scores.map(Math.floor),points:this.points.map(p=>({owner:p.owner,level:decimal(p.level),contest:p.contest})),zone:this.zone,done:this.done,
+    return {type:'frame',...(this.cargo.length&&{cargo:this.cargo.map(({x,z,start,land,id,wave})=>({x,z,start,land,id,wave}))}),...(this.practice&&{plates:this.plates.map(t=>({...t}))}),rides:stateOf(this.fleet),t:decimal(this.time),scores:this.scores.map(Math.floor),points:this.points.map(p=>({owner:p.owner,level:decimal(p.level),contest:p.contest})),zone:this.zone,done:this.done,
       players:this.players.map(p=>({id:p.id,x:decimal(p.x),y:decimal(p.y),z:decimal(p.z),yaw:angled(p.yaw),pitch:angled(p.pitch),vy:decimal(p.vy),hp:Math.ceil(p.hp),armor:Math.ceil(p.armor),gun:p.gun,kills:p.kills,deaths:p.deaths,score:p.score,helps:p.helps,
-      ...(p.vehicle&&{vehicle:p.vehicle,rider:p.rider}),...(p.ads&&{ads:true}),...(p.run&&{run:true}),...(p.crouch&&{crouch:true}),...(p.moving&&{moving:true}),...(p.down&&{down:decimal(p.down)}),...(p.mark&&{mark:p.mark}),...(p.air&&{air:p.air}),
+      ...(p.guide&&{guide:p.guide.way}),...(p.stairGoal&&{stairGoal:p.stairGoal}),...(p.vehicle&&{vehicle:p.vehicle,rider:p.rider}),...(p.ads&&{ads:true}),...(p.run&&{run:true}),...(p.crouch&&{crouch:true}),...(p.moving&&{moving:true}),...(p.down&&{down:decimal(p.down)}),...(p.mark&&{mark:p.mark}),...(p.air&&{air:p.air}),
       ...(p.shield>this.time&&{shield:true}),...(p.action&&{action:p.action,until:decimal(p.actionEnd),start:decimal(p.actionStart)}),...(p.place&&{place:p.place}),...(!p.alive&&{out:true,killer:p.killer,respawn:decimal(p.respawn)})})),
       smokes:this.smokes,grenades:this.grenades.map(g=>({...end(g),t:g.t})),events:this.events.splice(0)};
   }
   personal(p){
-    return {seq:p.seq,mag:p.mag,reserve:p.reserve,slot:p.slot,main:p.items[0].gun,med:p.med,smoke:p.smoke,flash:p.flash,ground:p.ground,blind:decimal(p.blinded),reviver:p.reviver,damage:p.damage};
+    return {seq:p.seq,mag:p.mag,reserve:p.reserve,slot:p.slot,main:p.items[0].gun,med:p.med,smoke:p.smoke,flash:p.flash,ground:p.ground,blind:decimal(p.blinded),reviver:p.reviver,damage:p.damage,longest:p.longest,...(!p.alive&&p.recap&&{recap:p.recap})};
   }
 }

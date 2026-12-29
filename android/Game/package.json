@@ -1,13 +1,13 @@
 {
   "name": "suda-clockfall",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.2",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test ../Tests/*.test.mjs",
+    "test": "node --test ../Tests/*.test.mjs tests/*.test.mjs",
     "pack:android": "node ../Scripts/pack.mjs"
   },
   "dependencies": {

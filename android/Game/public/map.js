@@ -61,7 +61,7 @@ export class Radar {
     const input=document.getElementById('findPlace'),list=document.getElementById('destinations');
     input.value='';list.innerHTML='';
     if(mode==='control')return;
-    const preferred=['clocktower','suntang','getang','weige','mainlibrary','fangta','science','gate','northgate','west_gate','xinyuan_dining','redbuilding','law','boyuan','yifu','cunju','museum','fangta_dining'];
+    const preferred=['fangta','clocktower','suntang','getang','weige','mainlibrary','science','gate','northgate','west_gate','xinyuan_dining','redbuilding','law','boyuan','yifu','cunju','museum','fangta_dining'];
     const sorted=[...this.places].sort((a,b)=>{
       const i=preferred.indexOf(a.id),j=preferred.indexOf(b.id);
       return (i<0?100:i)-(j<0?100:j)||a.name.localeCompare(b.name,'zh-Hans-CN');
@@ -85,11 +85,11 @@ export class Radar {
           add({...v,id:'park:'+v.id},title,Math.round(dist(at,v))+'m');
         }
       }
-      if(!q&&mode==='survival')for(const p of DROPS)add(p,p.name,'落点');
+      if(!q&&mode==='survival')for(const p of DROPS)add(p,p.name,p.name==='方塔'&&!this.w.classic?'登塔 · 8×':'落点');
       for(const b of sorted){
         const name=({clocktower:'钟楼 · 林堂',science:'计算机大楼 · 理工实验大楼',fangta:'方塔 · 文星阁',northgate:'苏州大学正大门 · 北门'})[b.id]||b.name;
         if(q&&!name.includes(q))continue;
-        add(b,name,b.floors?b.floors+'F':'地标');
+        add(mode==='survival'&&b.id==='fangta'?DROPS.find(p=>p.name==='方塔'):b,name,b.id==='fangta'&&!this.w.classic?'5F · 8×':b.floors?b.floors+'F':'地标');
       }
       if(!list.children.length)list.textContent='没有匹配的楼宇';
     };
@@ -158,6 +158,15 @@ export class Radar {
       }
       c.restore();
     }
+    if(!team){
+      const tower=this.w.byId.fangta,x=X(tower.x),y=Y(tower.z);
+      c.save();c.translate(x,y);c.rotate(tower.ang);
+      const d=Math.max(3,scale*5);
+      c.fillStyle='#b77b29';c.fillRect(-d,-d,d*2,d*2);
+      c.strokeStyle=yellow;c.lineWidth=1.5;c.strokeRect(-d,-d,d*2,d*2);
+      c.fillStyle='#fff4bb';c.fillRect(-d*.3,-d*1.14,.6*d,d*.45);c.fillRect(-d*.3,d*.69,d*.6,d*.45);
+      c.restore();
+    }
     if(full){
       const named=team?['clocktower','suntang','getang','weige','zishi','jingyun']:['clocktower','suntang','law','northgate','gate','redbuilding','science','mainlibrary','fangta','xinyuan_dining','cunju','yifu','boyuan','zhiyuan','boxue','dorm_1093511814','museum','fangta_dining','dorm_407521214','getang','weige'];
       if(!team)for(const d of DROPS)dot(c,X(d.x),Y(d.z),2.75,yellow);
@@ -165,6 +174,7 @@ export class Radar {
       c.font='bold '+size+'px "PingFang SC",sans-serif';
       const reserve=(x,y,rx,ry)=>occupied.push({x,y,rx,ry});
       reserve(X(p.x),Y(p.z),10,10);
+      for(const a of frame.cargo||[])reserve(X(a.x),Y(a.z)-8,34,20);
       if(p.mark)reserve(X(p.mark.x),Y(p.mark.z)-8,20,17);
       if(team)for(const o of this.w.points)reserve(X(o.x),Y(o.z),14,14);
       for(const id of named){
@@ -176,7 +186,7 @@ export class Radar {
         for(const [ox,oy]of opts){
           const x=bx+ox,y=by+oy;
           if(x<rx||y<ry||x>w-rx||y>h-ry||occupied.some(r=>Math.abs(x-r.x)<rx+r.rx&&Math.abs(y-r.y)<ry+r.ry))continue;
-          reserve(x,y,rx,ry);label(c,x,y,name,white,size);break;
+          reserve(x,y,rx,ry);label(c,x,y,name,id==='fangta'?yellow:white,size);break;
         }
       }
     }
@@ -188,6 +198,14 @@ export class Radar {
     if(p.air&&p.mark){
       c.setLineDash([6,5]);c.strokeStyle=yellow;c.lineWidth=1.7;
       c.beginPath();c.moveTo(X(p.x),Y(p.z));c.lineTo(X(p.mark.x),Y(p.mark.z));c.stroke();c.setLineDash([]);
+    }
+    for(const a of frame.cargo||[]){
+      const x=X(a.x),y=Y(a.z),remaining=Math.ceil(a.land-frame.t);
+      c.save();c.translate(x,y);c.fillStyle='#ff9449';c.strokeStyle='#311d0d';c.lineWidth=1.6;
+      c.beginPath();c.rect(-6,-5,12,10);c.fill();c.stroke();
+      c.fillStyle='#fff2cc';c.fillRect(-1.2,-4,2.4,8);c.fillRect(-4,-1.2,8,2.4);
+      if(full)label(c,0,-15,remaining>0?'空投 '+remaining+'s':'空投补给','#ffbd87',11);
+      c.restore();
     }
     const mine=room.roster.find(q=>q.id===me);
     for(const a of frame.players){

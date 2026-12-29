@@ -1,0 +1,29 @@
+include:
+  - project.yml
+name: ClocktowerUI
+targets:
+  ClocktowerUITests:
+    type: bundle.ui-testing
+    deploymentTarget: "17.0"
+    platform: iOS
+    sources:
+      - path: Tests/UI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhulin014.clocktower.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphonesimulator
+        TEST_TARGET_NAME: Clocktower
+    dependencies:
+      - target: Clocktower
+schemes:
+  SimulatorOnly:
+    build:
+      targets:
+        Clocktower: all
+        ClocktowerUITests: [test]
+    test:
+      config: Release
+      targets:
+        - name: ClocktowerUITests
+          parallelizable: false

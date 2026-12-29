@@ -120,3 +120,8 @@ kbd{font:600 12px/1.4 inherit;font-size:12px;background:#ffffff13;padding:2px 7p
  #content .invitation p{font-size:11px}
 }
 
+nav .practiceNav{color:var(--gold);font-weight:700}
+nav .practiceNav:before{content:"";width:6px;height:6px;background:currentColor;transform:rotate(45deg)}
+@media(max-width:950px){header{gap:19px}nav{gap:16px}.tools{gap:9px}#nickname span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:790px) and (orientation:landscape){.brand b,#nickname span{display:none}header{gap:14px}nav button{font-size:12px}nav{gap:13px}}
+@media(max-width:680px) and (orientation:portrait){header nav{gap:clamp(9px,4vw,20px)}header nav button{font-size:12px}.practiceNav{gap:5px}}

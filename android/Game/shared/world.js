@@ -1,4 +1,4 @@
-import {clamp,dist,random,BOUNDS,TEAM_BOUNDS,EYE} from './rules.js';
+import {clamp,dist,random,BOUNDS,TEAM_BOUNDS,EYE,STEP} from './rules.js';
 
 export function local(b,x,z) {
   const u=x-b.x,v=z-b.z;
@@ -8,7 +8,8 @@ export function global(b,u,v,y=0) {
   return {x:b.x+u*b.c-v*b.s,z:b.z+u*b.s+v*b.c,y};
 }
 export function place(b,u,v,y=0){return {...global(b,u,v,y),a:b.ang}}
-export const nonBuildings=new Set(['gate','northgate','dongwubridge','west_gate','lawn_sculpture','taoran','yiqing','fangta']);
+export const nonBuildings=new Set(['gate','northgate','dongwubridge','west_gate','lawn_sculpture','taoran','yiqing']);
+import {planTower,courtSpans} from './tower.js';
 import {shell} from './shell.js';
 const brick=new Set(['clocktower','suntang','getang','weige','redbuilding','zishi','wenxing_hall','stjohn','cunju','fengming','boxi','jingxian','yunxiu','lvbo','zunshi','boxi_clinic','chongyuan','mainlibrary','jingyun','xiarun','dongrui','qiuyun','chunhui','museum']);
 const key=(x,z)=>x*2048+z;
@@ -30,12 +31,13 @@ export function overlaps(o,x,z,r=.34) {
 }
 const empty=[];
 export class Campus {
-  constructor(data){
+  constructor(data,classic=false){
+    this.classic=classic;
     this.data=data;this.grid=new Map;this.lots=new Map;this.boxes=[];this.buildings=[];this.byId={};this.props=[];this.trees=[];this.query={id:0};
     for(const m of data.places) {
       const b={...m,c:Math.cos(m.ang),s:Math.sin(m.ang),boxes:[],openings:[],displays:[],stairs:[],details:[],partitions:[]};
       this.byId[b.id]=b;
-      if(!nonBuildings.has(b.id))this.build(b);
+      if(!nonBuildings.has(b.id)&&!(classic&&b.id==='fangta'))this.build(b);
     }
     const ring=data.walls.flat();
     this.border=[];
@@ -100,6 +102,11 @@ export class Campus {
     return o;
   }
   build(b) {
+    if(b.id==='fangta'){
+      planTower(b,(...a)=>this.box(b,...a));
+      bounds(b);this.buildings.push(b);index(this.lots,{...b,building:b},7);
+      return;
+    }
     const classic=b.id==='clocktower',red=b.id==='suntang',isHall=classic||red||b.id==='getang'||b.id==='weige';
     const {floors,top,base:baseY,core}=b.arch;
     const [shiftX,shiftZ,w,d]=core;
@@ -181,7 +188,15 @@ export class Campus {
     }
     if(b.id!=='zunshi')box('roof',0,b.top-.12,0,w,.24,d);
     // A solid crown stops long range shots over a pitched roof.
-    if(b.h>b.top+.2){
+    if(!this.classic&&b.file==='suda_fangta_gabled_residence.glb'){
+      // These gables are visible from the new lookout. The old centre box
+      // missed both end walls. Keep the actual roof pitch, eave and ridge.
+      const [sx,sy,sz]=b.arch.scale;
+      const eave=13.7*sy,ridge=15.8*sy;
+      const shell=box('cap',0,(b.top+ridge)/2,0,27.48*sx,ridge-b.top,12.48*sz);
+      shell.slope=(ridge-eave)/(shell.d/2);
+      box('cap',0,15.84*sy,0,27.46*sx,.19*sy,.34*sz);
+    }else if(b.h>b.top+.2){
       const ph=classic?5.6:b.h-b.top;
       box('cap',0,b.top+ph*.26,0,w*.86,ph*.52,d*.64);
       if(classic)box('cap',0,20,.85,8.65,9.9,6.8);
@@ -192,7 +207,8 @@ export class Campus {
     const add=(b,t,x,z,w,h,d)=>prop(t,global(b,x,z).x,global(b,x,z).z,w,h,d,b.ang);
     const {clocktower:lin,suntang:jing,gate,northgate,fangta,lawn_sculpture:statue}=this.byId;
     for(const b of [gate,northgate])for(const s of [-1,1])add(b,'invisible',s*b.L*.39,0,b.L*.2,b.h*.62,b.W*.56);
-    add(fangta,'invisible',0,0,6,23,6);add(statue,'invisible',0,0,5,4,3);
+    if(this.classic)add(fangta,'invisible',0,0,6,23,6);
+    add(statue,'invisible',0,0,5,4,3);
     // Temporary exercise cover on and around the two main approaches.
     const cover=[
       [-15,-32,3.2,1.18,1.25], [12,-31,3.4,1.3,1.25],[-29,-45,1.95,2.1,1.8],
@@ -213,6 +229,7 @@ export class Campus {
     }
     const rand=random(72);
     for(const b of this.buildings){
+      if(b===fangta)continue;
       for(const k of [-1,1]) {
         const p=global(b,-b.w*.32,k*(b.d/2+4.3));
         if(!this.inside(p.x,p.z,3)&&this.free(p.x,0,p.z,1.2))
@@ -270,7 +287,9 @@ export class Campus {
     // Surveyed courtyard wings, gate returns, railing and planters are
     // independent from the landmark GLBs. They also block vehicles and fire.
     for(const [x,z,w,d,a,lo,hi]of this.data.grounds?.walls||[]){
-      this.box(null,'invisible',x,(lo+hi)/2,z,w,hi-lo,d,a,'courtyard');
+      const spans=!this.classic&&courtSpans(fangta,x,z,w,a);
+      for(const [u,v,l]of spans||[[x,z,w]])this.box(null,'invisible',u,(lo+hi)/2,v,l,hi-lo,d,a,'courtyard');
+      if(spans)this.box(null,'invisible',x,2.78,z,w,.72,d,a,'gateLintel');
     }
     for(const [x,z,s]of this.data.grounds?.trees||[])tree(x,z,s);
   }
@@ -279,7 +298,9 @@ export class Campus {
     return true;
   }
   // Exact ray vs oriented slabs. Grid traversal visits a large building only once per primitive.
-  ray(x,y,z,dx,dy,dz,limit,record=null) {
+  // A small optional margin sweeps the camera's near plane. The spatial
+  // index includes a 55 cm apron. Normal hitscan keeps exact, unpadded slabs.
+  ray(x,y,z,dx,dy,dz,limit,record=null,pad=0) {
     let X=Math.floor(x/unit),Z=Math.floor(z/unit);
     const sx=dx>0?1:-1,sz=dz>0?1:-1;
     const tx=dx?unit/Math.abs(dx):Infinity,tz=dz?unit/Math.abs(dz):Infinity;
@@ -290,22 +311,33 @@ export class Campus {
       if(rows)for(const o of rows) {
         if(o.mark===id)continue;o.mark=id;
         let t0=.00001,t1=limit;
-        if(Math.abs(dy)<1e-8){if(y<o.lo||y>o.hi)continue}
+        const halfW=o.w*.5+pad,halfD=o.d*.5+pad;
+        if(Math.abs(dy)<1e-8){if(y<o.lo-pad||y>o.hi+pad)continue}
         else {
-          const v=(o.lo-y)/dy,w=(o.hi-y)/dy;
+          const v=(o.lo-pad-y)/dy,w=(o.hi+pad-y)/dy;
           t0=Math.max(t0,Math.min(v,w));t1=Math.min(t1,Math.max(v,w));if(t0>t1)continue;
         }
         const u=x-o.x,v=z-o.z;
         const rx=u*o.c+v*o.s,rz=v*o.c-u*o.s,vx=dx*o.c+dz*o.s,vz=dz*o.c-dx*o.s;
-        if(Math.abs(vx)<1e-8){if(Math.abs(rx)>o.w/2)continue}
+        if(Math.abs(vx)<1e-8){if(Math.abs(rx)>halfW)continue}
         else {
-          const a=(-o.w/2-rx)/vx,b=(o.w/2-rx)/vx;
+          const a=(-halfW-rx)/vx,b=(halfW-rx)/vx;
           t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));if(t0>t1)continue;
         }
-        if(Math.abs(vz)<1e-8){if(Math.abs(rz)>o.d/2)continue}
+        if(Math.abs(vz)<1e-8){if(Math.abs(rz)>halfD)continue}
         else {
-          const a=(-o.d/2-rz)/vz,b=(o.d/2-rz)/vz;
+          const a=(-halfD-rz)/vz,b=(halfD-rz)/vz;
           t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));if(t0>t1)continue;
+        }
+        // Clip against y + slope * |local z| <= ridge for a pitched roof.
+        if(o.slope){
+          for(const sign of [-1,1]){
+            const start=y+o.slope*sign*rz-o.hi-pad*(1+o.slope),speed=dy+o.slope*sign*vz;
+            if(Math.abs(speed)<1e-9){if(start>0)t0=Infinity}
+            else if(speed>0)t1=Math.min(t1,-start/speed);
+            else t0=Math.max(t0,-start/speed);
+          }
+          if(t0>t1)continue;
         }
         if(t0<=limit){limit=t0;if(record)record.hit=o}
       }
@@ -324,47 +356,77 @@ export class Campus {
     return {x:0,z:0,y:0};
   }
 }
+const radius=.315,skin=.0001;
+// Unlike the placement query (free), a moving body cannot ignore 3 cm at
+// its feet. Use one contact tolerance for the sides, floor and ceiling.
+function clearSpan(world,x,z,bottom,top){
+  for(const o of world.at(x,z))
+    if(o.hi>bottom+skin&&o.lo<top-skin&&overlaps(o,x,z,radius))return false;
+  return true;
+}
+
 export function move(world,p,input,dt,mode) {
-  const bounds=mode==='control'?TEAM_BOUNDS:BOUNDS;
-  const radius=.315;
   if(p.air)return;
-  p.crouch=!!input.crouch||!!p.down||!!p.crouch&&!world.free(p.x,p.y,p.z,radius,1.78);
+  // At 30 Hz the longest sprint step is 25.5 cm, less than the body
+  // radius. Keep that guarantee for longer client prediction intervals.
+  const n=Math.max(1,Math.ceil(dt/STEP));
+  for(let i=0;i<n;i++)moveStep(world,p,input,dt/n,mode,!i&&input.jump);
+}
+function moveStep(world,p,input,dt,mode,jump){
+  const bounds=mode==='control'?TEAM_BOUNDS:BOUNDS;
+  p.crouch=!!input.crouch||!!p.down||!!p.crouch&&!clearSpan(world,p.x,p.z,p.y+1.25,p.y+1.78);
   const height=p.down?.66:p.crouch?1.25:1.78;
   const speed=p.down?.93:p.crouch?2.56:input.ads?3.04:input.run?7.65:5.15;
   const m=Math.max(1,Math.hypot(input.x,input.z)),c=Math.cos(input.yaw),s=Math.sin(input.yaw);
   const dx=dt*speed*(c*input.x+s*input.z)/m,dz=dt*speed*(s*input.x-c*input.z)/m;
-  if(input.jump&&p.ground&&!p.crouch){p.vy=6.35;p.ground=false}
-  let x=clamp(p.x+dx,bounds.l,bounds.r),z=clamp(p.z+dz,bounds.t,bounds.b),y=p.y;
+  if(jump&&p.ground&&!p.crouch){p.vy=6.35;p.ground=false}
+  // Network poses are quantised to centimetres. Resolve a rounded contact
+  // with a floor/ceiling vertically before trying to slide along a wall.
+  let start=p.y;
+  if(start>0)for(const o of world.at(p.x,p.z)){
+    if(o.hi>start&&o.hi-start<=.00501&&overlaps(o,p.x,p.z,radius-.008))start=o.hi;
+    if(o.lo<start+height&&start+height-o.lo<=.00501&&overlaps(o,p.x,p.z,radius-.008))start=o.lo-height;
+  }
+  let x=clamp(p.x+dx,bounds.l,bounds.r),z=clamp(p.z+dz,bounds.t,bounds.b),y=start;
+  let stepped=false;
   for(let i=0;i<3;i++){
     let pushed=false;
     for(const o of world.at(x,z)){
-      if(o.hi<=y+.001||o.lo>=y+height-.001||!overlaps(o,x,z,radius))continue;
+      if(o.hi<=y+skin||o.lo>=y+height-skin||!overlaps(o,x,z,radius))continue;
       // Vaulting folds the legs, but still requires a full-height landing at
       // the sill. A player cannot climb an intact wall or a closed window.
-      if(o.t==='sill'&&p.vy>0&&o.hi>y&&o.hi-y<.9&&world.free(x,o.hi,z,radius-.02,height-.007)){
-        y=o.hi;p.vy=0;p.ground=true;continue;
+      const vault=o.t==='sill'&&p.vy>0&&!stepped&&o.hi-y<.9;
+      if(vault||o.hi<=y+.268&&(p.vy<=0||stepped)){
+        // Adjacent treads can overlap the feet. Their upper surfaces are
+        // resolved in sequence, but the entire head sweep must stay clear.
+        const tread=o.t==='step'||o.t==='approach';
+        if(clearSpan(world,x,z,tread?y+height:o.hi,o.hi+height)){
+          y=o.hi;stepped=true;continue;
+        }
       }
-      if(o.hi<=y+.268&&p.vy<=0&&world.free(x,o.hi,z,radius-.02,height-.02)){
-        y=o.hi;p.ground=true;continue;
-      }
-      // Multiple treads may overlap a capsule. Ascend in order of their top surfaces.
-      if((o.t==='step'||o.t==='approach')&&o.hi<=y+.268&&p.vy<=0){y=o.hi;p.ground=true;continue}
       const u=(x-o.x)*o.c+(z-o.z)*o.s,v=(z-o.z)*o.c-(x-o.x)*o.s;
       let rx=u-clamp(u,-o.w/2,o.w/2),rz=v-clamp(v,-o.d/2,o.d/2);
       const len=Math.hypot(rx,rz);
-      if(len>.000001){const delta=(radius+.0001)/len-1;rx*=delta;rz*=delta}
-      else if(o.w/2-Math.abs(u)<o.d/2-Math.abs(v))rx=(u<0?-1:1)*(o.w/2+radius+.0001)-u;
-      else rz=(v<0?-1:1)*(o.d/2+radius+.0001)-v;
+      if(len>.000001){const delta=(radius+skin)/len-1;rx*=delta;rz*=delta}
+      else if(o.w/2-Math.abs(u)<o.d/2-Math.abs(v))rx=(u<0?-1:1)*(o.w/2+radius+skin)-u;
+      else rz=(v<0?-1:1)*(o.d/2+radius+skin)-v;
       x+=rx*o.c-rz*o.s;z+=rx*o.s+rz*o.c;pushed=true;
     }
     if(!pushed)break;
   }
-  if(mode!=='control'&&!world.onSite(x,z)&&world.onSite(p.x,p.z)){x=p.x;z=p.z}
+  // A wedge can push the last contact back into the first. A broad slab
+  // can even push an avatar metres away. Never commit either correction.
+  // Keep vertical motion on rejection, including a jump against a wall.
+  const budget=Math.hypot(dx,dz)+.008;
+  if((x-p.x)**2+(z-p.z)**2>budget*budget||!clearSpan(world,x,z,y,y+height)||
+     mode!=='control'&&!world.onSite(x,z)&&world.onSite(p.x,p.z)){
+    x=p.x;z=p.z;y=start;
+  }else if(stepped){p.vy=0;p.ground=true}
   let floor=0,ceiling=1e4;
   for(const o of world.at(x,z)){
-    if(!overlaps(o,x,z,radius-.0001))continue;
-    if(o.hi<=y+.002)floor=Math.max(floor,o.hi);
-    if(o.lo>=y+height-.002)ceiling=Math.min(ceiling,o.lo);
+    if(!overlaps(o,x,z,radius))continue;
+    if(o.hi<=y+skin)floor=Math.max(floor,o.hi);
+    if(o.lo>=y+height-skin)ceiling=Math.min(ceiling,o.lo);
   }
   p.vy=Math.max(-23,(p.vy||0)-17*dt);
   const next=y+p.vy*dt;
@@ -381,14 +443,22 @@ export function lookRay(world,p,dir,len){
 
 
 // Shared reach checks keep prompts consistent with server decisions.
-export function visibleBetween(world,p,q,smoke) {
-    const y=p.y+EYE(p),h=q.y+EYE(q)-.13-y,dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,h,dz);
-    if(smoke)for(const s of smoke) {
-      const t=clamp(((s.x-p.x)*dx+(s.y-y)*h+(s.z-p.z)*dz)/(d*d),0,1);
-      if(d>3&&Math.hypot(p.x+dx*t-s.x,y+h*t-s.y,p.z+dz*t-s.z)<4.6)return false;
-    }
-    return d<.2||world.ray(p.x,y,p.z,dx/d,h/d,dz/d,d)>=d-.12;
+export function throughSmoke(origin,dir,d,clouds){
+  if(!clouds||d<=3)return false;
+  for(const s of clouds){
+    const dx=s.x-origin.x,dy=s.y-origin.y,dz=s.z-origin.z;
+    const along=clamp(dx*dir.x+dy*dir.y+dz*dir.z,0,d);
+    if(Math.hypot(dx-dir.x*along,dy-dir.y*along,dz-dir.z*along)<4.6)return true;
   }
+  return false;
+}
+
+export function visibleBetween(world,p,q,smoke) {
+  const y=p.y+EYE(p),h=q.y+EYE(q)-.13-y,dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,h,dz);
+  if(d<.2)return true;
+  if(smoke?.length&&throughSmoke({x:p.x,y,z:p.z},{x:dx/d,y:h/d,z:dz/d},d,smoke))return false;
+  return world.ray(p.x,y,p.z,dx/d,h/d,dz/d,d)>=d-.12;
+}
 
 export function nearestLoot(world,p,loot) {
     let best=null,d=2.35;

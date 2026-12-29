@@ -1,6 +1,8 @@
 import * as T from 'three';
+import {clipCamera,cameraNear} from './camera.js';
+import {audibleStep} from '/shared/footsteps.js';
 import {Campus,move} from '/shared/world.js';
-import {clamp,mix,wrap,dist3,EYE,GUNS,STEP,flight,FLIGHT_TIME,forward} from '/shared/rules.js';
+import {scopePower,sightFov,MAX_RANGE,clamp,mix,wrap,dist3,EYE,GUNS,STEP,flight,FLIGHT_TIME,forward} from '/shared/rules.js';
 import {Environment} from './environment.js';
 import {atlas} from './surface.js';
 import {Hands,actor,fighter} from './models.js';
@@ -34,7 +36,7 @@ class Game{
     this.base=new Campus(this.data);this.world=this.base.withFleet([]);this.motors=new MotorPool(this.scene);
     this.hud=new HUD(this.world);
     this.controls=new Controller(this);this.hud.touch=this.controls.mobile;
-    this.hands=new Hands();this.fx=new Effects(this.scene);
+    this.hands=new Hands();this.fx=new Effects(this.scene,this.world);
     this.plane=fighter();this.scene.add(this.plane);
     this.plane.visible=false;
     const jet=new T.MeshBasicMaterial({color:0xdee5ed,transparent:true,opacity:.225,depthWrite:false});
@@ -88,7 +90,16 @@ class Game{
   async start(room,me,msg,progress){
     this.stop();
     this.room=room;this.me=me;this.seconds=msg.seconds;this.mode=room.setup.mode;
-    this.watch='';this.lastShot=0;this.kick=0;this.lastStep=0;this.f=null;this.self=null;this.body=null;this.lastLand=0;this.prev=null;this.history=[];
+    this.optics=0;this.watch='';this.lastShot=0;this.kick=0;this.lastStep=0;this.nextFootfall=0;this.f=null;this.self=null;this.body=null;this.lastLand=0;this.prev=null;this.history=[];
+    const classic=!room.offline&&room.setup.rules!=='1.2';
+    if(classic!==this.base.classic){
+      this.base=new Campus(this.data,classic);
+      this.world=this.base.withFleet([]);
+      this.fx.world=this.env.w=this.world;
+      this.env.buildings.useCampus(this.world);
+      this.env.surrounds.then(wall=>{if(wall)wall.visible=classic});
+      this.hud.setCampus(this.world);
+    }
     this.fleet=createFleet(this.base,this.mode);this.world.install(this.fleet);
     this.motors.reset(this.fleet);this.orbit=0;this.tilt=-.238;this.looked=0;
     this.loot=[...msg.loot];this.fx.reset(msg.loot);
@@ -144,13 +155,19 @@ class Game{
     }
     if(respawn){
       this.kick=0;this.hands.reset();
-      this.controls.v.yaw=p.yaw;this.controls.v.pitch=p.air==='plane'?-.34:0;
+      this.controls.v.yaw=p.yaw;this.controls.v.pitch=p.air==='plane'?-.34:p.pitch;
       this.history=[];this.local={...p};this.viewY=p.y+EYE(p);this.watch='';
       this.controls.tip();this.lastLand=now;
       if(!old){
-        if(this.mode==='control')this.hud.note('占领二层据点　A 钟楼 / B 精正楼',4500);
-        if(this.mode==='explore')this.hud.note(this.controls.mobile?'轻点左上角地图选择建筑':'按 M 选择建筑传送',3800);
+        if(this.base.classic)this.hud.note('旧版房间 · 沿用原地图和伤害',3600);
+        else if(this.mode==='control')this.hud.note('占领二层据点　A 钟楼 / B 精正楼',4500);
+        else if(this.room.setup.practice)this.hud.note(this.controls.mobile?'轻点瞄准开镜 · 轻点倍率切换':'按住右键开镜 · V 切换 4× / 8×',3800);
+        else if(this.mode==='explore')this.hud.note(this.controls.mobile?'轻点左上角地图选择建筑':'按 M 选择建筑传送',3800);
       }
+    }
+    if(p.guide&&!old?.guide){this.controls.v.crouch=false;this.controls.v.ads=false}
+    if(old?.guide&&!p.guide&&!p.out){
+      this.controls.v.yaw=p.yaw;this.controls.v.pitch=p.pitch;
     }
     if(old?.air==='plane'&&p.air!=='plane')this.controls.v.pitch=-.66;
     if(old&&(old.out!==p.out||!!old.down!==!!p.down)){
@@ -158,10 +175,18 @@ class Game{
     }
     if(p.action==='reload'&&old?.action!=='reload')this.audio.click();
     if(p.out&&!this.watch)this.watchNext();
+    if(this.mode!=='explore'&&now>=this.nextFootfall&&f.me.blind<=f.t){
+      const cue=audibleStep(this.world,p,f.players,q=>this.mode==='control'&&p.team===teamOf(this.room,q.id));
+      if(cue){
+        this.audio.step(cue.inside,cue.gain,cue.pan);
+        this.nextFootfall=now+cue.delay;
+        this.hud.footfall(cue.label,now);
+      }
+    }
     if(p.out&&this.watch&&!f.players.some(q=>q.id===this.watch&&!q.out))this.watchNext();
     this.history=this.history.filter(a=>a.seq>f.me.seq&&now-a.ts<205);
     const predicted={...p,ground:f.me.ground};
-    if(!p.air&&!p.out&&!p.down&&!p.vehicle){
+    if(!p.air&&!p.out&&!p.down&&!p.vehicle&&!p.guide){
       for(const a of this.history)move(this.world,predicted,a,STEP,this.mode);
     }
     this.target=predicted;
@@ -183,9 +208,13 @@ class Game{
       if(e.type==='blocked'&&mine)this.hud.note('两侧空间不足，请移到开阔处下车');
       if(e.type==='throw'&&mine)this.hands.toss();
       if(e.type==='warp'&&mine){this.controls.v.yaw=e.yaw;this.controls.v.pitch=e.pitch??.07;this.local={...p};this.history=[]}
+      if(e.type==='arrival'&&mine){
+        this.controls.v.yaw=e.yaw;this.controls.v.pitch=e.pitch;
+        this.hud.note(e.way>0?'方塔望台 · 靠窗观察，蹲下隐蔽':'已下塔',1800);
+      }
       if(e.type==='shot'){
         const d=dist3(p,e);
-        if(d<195){
+        if(d<(e.g===2?MAX_RANGE:195)){
           this.audio.gun(e.g,mine?0:d,Math.sin(Math.atan2(e.x-p.x,p.z-e.z)-this.controls.v.yaw));
           this.fx.trace(e,p,mine);
         }
@@ -214,7 +243,11 @@ class Game{
     const point=this.target,local=this.local;
     const ext=clamp((now-this.received)/1000,0,.094);
     const future={...point};
-    if(!f.waiting&&!me.air&&!me.out&&!me.vehicle&&this.controls.enabled()&&!me.down&&ext>0){
+    if(me.guide){
+      const k=1-Math.exp(-dt*13);
+      c.yaw=wrap(c.yaw+wrap(me.yaw-c.yaw)*k);c.pitch=mix(c.pitch,me.pitch,k);
+    }
+    if(!f.waiting&&!me.guide&&!me.air&&!me.out&&!me.vehicle&&this.controls.enabled()&&!me.down&&ext>0){
       move(this.world,future,c,Math.min(STEP,ext),this.mode);
       if(ext>STEP)move(this.world,future,c,Math.min(STEP,ext-STEP),this.mode);
     }
@@ -228,9 +261,10 @@ class Game{
       s.x=fine(s.x,q.x,k);s.y=fine(s.y,q.y,k);s.z=fine(s.z,q.z,k);
       s.yaw=wrap(s.yaw+wrap(q.yaw-s.yaw)*k);s.pitch=fine(s.pitch,q.pitch,k);
       const show=!q.vehicle&&(q.id!==focus.id||!!q.air);
-      if(!show||q.out||dist3(q,me.out?focus:local)>345)item.body.root.visible=false;
+      if(!show||q.out||dist3(q,me.out?focus:local)>MAX_RANGE+15)item.body.root.visible=false;
       else item.body.update({...q,x:s.x,z:s.z,y:s.y,yaw:s.yaw,pitch:s.pitch},t);
     }
+    this.viewAnchor=focus;
     const p={...focus,ground:f.me.ground};
     if(!follow)Object.assign(p,{x:local.x,y:local.y,z:local.z,yaw:c.yaw,pitch:c.pitch});
     else Object.assign(p,{x:a.pos.x,z:a.pos.z,y:a.pos.y,yaw:a.pos.yaw,pitch:a.pos.pitch});
@@ -248,7 +282,9 @@ class Game{
       const pos=flight(t/FLIGHT_TIME);this.plane.position.copy(pos);this.plane.rotation.set(.035,-pos.yaw,Math.sin(t*.7)*.037,'YXZ');
     }
     const watch=!!this.self.out,ads=!!(watch?p.ads:c.ads)&&!p.action&&!p.air&&!p.down&&!p.vehicle;
-    let fov=this.opts.fov/(ads?GUNS[p.gun].zoom:1);
+    const power=ads?scopePower(p.gun,!watch&&this.controls.lowZoom):1;
+    let fov=sightFov(this.opts.fov,power);
+    this.optics=mix(this.optics,ads&&p.gun===2?1:0,1-Math.exp(-dt*14));
     let yaw=p.yaw,pitch=p.pitch+this.kick;
     const ride=p.vehicle&&this.motors.at(p.vehicle);
     this.audio.engine(ride);
@@ -259,10 +295,12 @@ class Game{
       }
       yaw=wrap(ride.yaw+this.orbit);pitch=this.tilt;
       const backward=forward(yaw,pitch),gap=(car?6.9:4.96)+speed*.041,height=car?1.34:1.48;
-      const wall=this.base.ray(ride.x,height,ride.z,-backward.x,-backward.y,-backward.z,gap+.24);
-      const distance=clamp(wall-.24,.45,gap);
+      const wall=this.base.ray(ride.x,height,ride.z,-backward.x,-backward.y,-backward.z,gap,null,.21);
+      const distance=Math.min(wall,gap);
       const lift=(1-clamp(distance/(car?3.86:2.3),0,1))*.92;
       cam.position.set(ride.x-backward.x*distance,height-backward.y*distance+lift,ride.z-backward.z*distance);
+      // A second sweep includes the upward lift, which can hit a lintel.
+      clipCamera(this.base,ride.x,height,ride.z,cam.position,.21);
       fov=(car?63:66)+Math.min(12,speed*.48);
       this.audio.wind(speed/98);
     }else if(p.air){
@@ -271,6 +309,11 @@ class Game{
       const gap=jet?24:p.air==='chute'?9.65:8.35;
       const h=jet?3.2:1.85;
       cam.position.set(p.x-dir.x*gap*Math.cos(pitch),p.y+h-gap*Math.sin(pitch),p.z-dir.z*gap*Math.cos(pitch));
+      if(!jet){
+        clipCamera(this.world,p.x,p.y+h,p.z,cam.position,.25);
+        const player=this.actors.get(p.id);
+        if(player&&Math.hypot(cam.position.x-p.x,cam.position.y-p.y-h,cam.position.z-p.z)<1.3)player.body.root.visible=false;
+      }
       fov=jet?68:79;
       this.audio.wind(jet?.72:p.air==='dive'?.95:.37);
     }else{
@@ -284,12 +327,24 @@ class Game{
         this.audio.step(!!this.world.inside(p.x,p.z));this.lastStep=now;
       }
       cam.position.set(p.x,this.viewY+wave,p.z);
+      const origin=this.viewAnchor;
+      if(clipCamera(this.world,origin.x,origin.y+EYE(origin),origin.z,cam.position)){
+        // Never blend through a jamb after a correction, vault or crouch.
+        p.x=cam.position.x;p.z=cam.position.z;this.viewY=cam.position.y-wave;
+        if(!watch){this.local.x=p.x;this.local.z=p.z}
+      }
+      if(!ads){
+        const a=forward(yaw,pitch),limit=p.gun===5?.55:.87;
+        const proximity=this.world.ray(p.x,cam.position.y,p.z,a.x,a.y,a.z,limit,null,.045);
+        p.wall=clamp((limit-proximity)/(limit-.30),0,1);
+      }
       if(p.run&&move&&!ads)fov+=3.8;
     }
     this.kick*=Math.exp(-dt*14);
     cam.rotation.set(pitch,-yaw,0,'YXZ');
-    cam.near=p.air==='plane'?2.5:p.air?.18:.058;
-    cam.fov=mix(cam.fov,fov,1-Math.exp(-dt*19));cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    cam.fov=mix(cam.fov,fov,1-Math.exp(-dt*19));
+    cam.near=p.air==='plane'?2.5:cameraNear(cam.fov,cam.aspect,ride?.21:p.air?.25:undefined);
+    cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return ads;
   }
   loop(now){
@@ -304,9 +359,9 @@ class Game{
     this.controls.lookKeys(dt);
     const p=this.interpolate(dt,now,t);
     const ads=this.view(p,t,dt,now);
-    this.env.update(p,f,this.mode,this.high,t);
+    this.env.update(p,f,this.mode,this.high,t,false,this.optics);
     this.fx.update(f,p,t,now);
-    this.hud.update(p,f,this.camera,this.loot,t,this.self.out?{ads}:this.controls.v,now,this.rtt);
+    this.hud.update(p,f,this.camera,this.loot,t,this.self.out?{ads}:this.controls.v,now,this.rtt,!this.self.out&&this.controls.lowZoom);
     const action=p.vehicle?'driving':p.air;
     if(this.controls.mobile&&this.lastFlight!==action){
       this.lastFlight=action;document.querySelector('[data-touch=jump]').textContent=p.vehicle?'刹车':p.air==='plane'?'跳伞':p.air==='dive'?'开伞':p.air?'滑翔':'跳跃';
